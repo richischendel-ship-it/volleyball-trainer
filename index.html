@@ -11,23 +11,25 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-design="c">
   <header class="marke">
     <img src="logo.png" alt="Wappen BSC Eintracht/Südring" width="200" height="247">
     <div><strong>BSC Eintracht/Südring</strong><span>Volleyball Training</span></div>
+    <button class="zahnrad" data-s="einstellungen" aria-label="Einstellungen">⚙ Einstellungen</button>
   </header>
   <nav>
     <button data-s="plan">Einheit</button>
+    <button data-s="planen">Planen</button>
     <button data-s="uebungen">Übungen</button>
     <button data-s="verlauf">Verlauf</button>
   </nav>
   <main></main>
-  <div id="meldung" hidden role="status"><span></span><button></button></div>
+  <div id="meldung" hidden role="status"><span></span><button type="button" class="tun"></button><button type="button" class="zu" aria-label="Meldung schließen">✕</button></div>
   <div id="timer" hidden role="timer">
     <span id="tname"></span>
     <b id="tzeit"></b>
     <span id="tuebung"></span>
-    <div><button id="tpause" data-a="tpause">Pause</button><button data-a="tplus">+2 Min</button><button id="tnext" data-a="tnext">Nächster Block</button><button data-a="tstop">Stopp</button></div>
+    <div><button id="tpause" data-a="tpause">Pause</button><button id="tminus" data-a="tminus">−2 Min</button><button data-a="tplus">+2 Min</button><button id="tweiter" data-a="tweiter">Weiter</button><button data-a="tstop">Stopp</button></div>
   </div>
   <script type="module" src="app.js"></script>
 </body>

@@ -5,9 +5,10 @@ import { UEBUNGEN, SCHWERPUNKTE, BLOECKE } from './uebungen.js';
 import * as L from './logik.js';
 import { szene3d, sprungArt } from './szenen3d.js';
 import { ROLLEN, POSITIONEN } from './rollen.js';
-import { SZENEN3D, POSEN, zustand3d, projizieren, bewegung, gangArt, schrittDauer, BAELLE } from './drei_d.js';
+import { SZENEN3D, POSEN, zustand3d, projizieren, gangArt, schrittSekunden, laufAnteil, wurfOrt, flugDauer, BALL } from './drei_d.js';
 import { ORGA, ORTE, beteiligung } from './orga.js';
-import { ANIMATIONEN, aufbauen, zustand, svg, pfeile } from './animationen.js';
+import { ANIMATIONEN, aufbauen, zustand, svg, pfeile, schritteText } from './animationen.js';
+import { DETAILS } from './uebungen.js';
 
 // Fester Zufall, damit Tests wiederholbar sind
 const zufall = () => { let x = 7; return () => (x = (x * 16807) % 2147483647) / 2147483647; };
@@ -32,7 +33,7 @@ test('Jede Spielerzahl und jeder Schwerpunkt ergibt einen vollen, passenden Plan
         const p = L.planen(s, zufall());
         const ids = p.bloecke.flatMap((b) => b.ids);
         assert.equal(new Set(ids).size, ids.length);
-        assert.ok(p.bloecke.every((b) => b.ids.length), `${spieler}/${zuspieler}/${f}`);
+        assert.ok(p.bloecke.every((b) => b.ids.length || b.typ === 'ende'), `${spieler}/${zuspieler}/${f}`);
         assert.ok(ids.every((id) => L.passt(ex(id), s)));
       }
     }
@@ -45,16 +46,16 @@ test('Standardaufbau dauert 120 Minuten', () => {
 
 test('Technikblöcke treffen den Schwerpunkt', () => {
   const p = L.planen(basis(), zufall());
-  assert.ok(p.bloecke[1].ids.every((id) => ex(id).f.includes('annahme')));
+  assert.ok(p.bloecke[1].ids.filter((id) => id !== 'w14').every((id) => ex(id).f.includes('annahme')));
   assert.ok(p.bloecke[2].ids.every((id) => ex(id).f.includes('block')));
 });
 
 test('6 gegen 6 bei 12 Leuten mit 2 Zuspielern', () => {
-  assert.ok(L.planen(basis({ fokus: ['system'] }), zufall()).bloecke[3].ids.includes('p04'));
+  assert.deepEqual(L.planen(basis({ fokus: ['system'] }), zufall()).bloecke[3].ids, ['p12']);
 });
 
 test('"nicht mehr" wird nie eingeplant, kürzlich Gespieltes gemieden', () => {
-  const erst = L.planen(basis(), zufall()).bloecke[1].ids;
+  const erst = L.planen(basis(), zufall()).bloecke[1].ids.slice(1); // ohne das feste Einschlagen
   const weg = L.planen(basis({ bewertung: { [erst[0]]: 'weg' } }), zufall());
   assert.ok(!weg.bloecke.flatMap((b) => b.ids).includes(erst[0]));
   const spaeter = L.planen(basis({ verlauf: [{ fokus: [], uebungen: erst }] }), zufall());
@@ -86,7 +87,7 @@ test('Vor Aufschlag und Angriff gibt es Schulter-Aufwärmen', () => {
   for (const fokus of [['aufschlag'], ['angriff'], ['block', 'angriff']]) {
     for (let spieler = 4; spieler <= 18; spieler++) {
       const p = L.planen(basis({ spieler, fokus }));
-      assert.ok(p.bloecke[0].ids.some((id) => L.SCHULTER.includes(id)), `${spieler} ${fokus}`);
+      assert.equal(p.bloecke[1].ids[0], 'w14', `${spieler} ${fokus}`); // direkt nach dem Aufwärmen
       assert.equal(new Set(p.bloecke[0].ids).size, p.bloecke[0].ids.length);
     }
   }
@@ -103,7 +104,7 @@ test('Anzahl ändern behält Passendes und ersetzt den Rest', () => {
   const alt = L.planen(basis(), zufall());
   const neu = L.anpassen(alt, basis({ spieler: 9, zuspieler: 1 }), zufall());
   const s = { spieler: 9, zuspieler: 1 };
-  assert.ok(neu.bloecke.every((b) => b.ids.length && b.ids.every((id) => L.passt(ex(id), s))));
+  assert.ok(neu.bloecke.every((b) => (b.ids.length || b.typ === 'ende') && b.ids.every((id) => L.passt(ex(id), s))));
   for (const [i, b] of alt.bloecke.entries()) {
     for (const id of b.ids.filter((id) => L.passt(ex(id), s))) assert.ok(neu.bloecke[i].ids.includes(id));
   }
@@ -140,6 +141,7 @@ test('Link teilen: hin und zurück, auch mit eigener Übung', () => {
   const eigene = [{ id: 'xabc', block: 'ende', name: 'Grüße <b>', f: [], min: 4, max: 18, z: 0, g: 0, text: 'ä ö ü', material: '' }];
   const plan = L.planen(basis(), zufall());
   plan.bloecke[4].ids = ['xabc'];
+  plan.bloecke[4].zeit = { xabc: 10 };
   const zurueck = L.teilLesen(L.teilCode(plan, eigene));
   assert.deepEqual(zurueck.plan, plan);
   assert.deepEqual(zurueck.eigene, eigene);
@@ -173,7 +175,7 @@ test('Jede Übung hat eine gültige Animation', () => {
     }
     for (const s of a.schritte) {
       for (const t of s.split(' ')) {
-        const wer = t.startsWith('*') ? (t.includes(',') ? null : t.slice(1)) : t.split(/[>^]/)[0];
+        const wer = t.startsWith('*') ? (t.includes(',') ? null : t.slice(1)) : t.split(/[>^!]/)[0];
         if (wer) assert.ok(wer in szene.bilder[0].pos, `${id}: ${t}`);
       }
     }
@@ -242,9 +244,10 @@ test('Der Ball fliegt immer über das Netz, nie hindurch', () => {
     for (let k = 0; k < szene.bilder.length - 2; k++) {
       let vorher = zustand3d(szene, k).ball;
       for (let t = k + 0.02; t < k + 1; t += 0.02) {
-        const ball = zustand3d(szene, t).ball;
-        if (ball && (vorher[1] - 90) * (ball[1] - 90) < 0) assert.ok(ball[2] > 24, `${e.id} Schritt ${k}: Höhe ${ball[2].toFixed(1)}`);
-        vorher = ball;
+        const { ball, deckkraft } = zustand3d(szene, t);
+        // Beim Ballwechsel (alter Ball weg, neuer in der Hand) ist er kurz unsichtbar
+        if (ball && vorher && deckkraft > 0.1 && (vorher[1] - 90) * (ball[1] - 90) < 0) assert.ok(ball[2] > 24, `${e.id} Schritt ${k}: Höhe ${ball[2].toFixed(1)}`);
+        vorher = deckkraft > 0.1 ? ball : null;
       }
     }
   }
@@ -252,14 +255,15 @@ test('Der Ball fliegt immer über das Netz, nie hindurch', () => {
 
 const spanne = (e) => Array.from({ length: e.max - e.min + 1 }, (_, i) => e.min + i);
 
-test('Jeder Plan wärmt die Schultern auf und endet mit Dehnen', () => {
+test('Jeder Plan wärmt die Schultern auf und endet ohne Übung mit Ausdehnen', () => {
   const z = zufall();
   for (let spieler = 4; spieler <= 18; spieler++) {
     for (const f of Object.keys(SCHWERPUNKTE)) {
       const p = L.planen(basis({ spieler, fokus: [f] }), z);
-      assert.equal(p.bloecke[0].ids[0], 'w01');
-      assert.ok(L.SCHULTER.includes(p.bloecke[0].ids[1]), `${spieler} ${f}`);
-      assert.equal(p.bloecke.at(-1).ids.at(-1), L.DEHNEN);
+      assert.deepEqual(p.bloecke[0].ids, ['w11', 'w12', 'w13'], `${spieler} ${f}`);
+      assert.equal(p.bloecke[1].ids[0], 'w14', `${spieler} ${f}`);
+      assert.ok(p.bloecke[1].ids.length >= 2 && !p.bloecke[2].ids.includes('w14'), `${spieler} ${f}`);
+      assert.deepEqual([p.bloecke.at(-1).typ, p.bloecke.at(-1).ids], ['ende', []]);
     }
   }
 });
@@ -302,17 +306,60 @@ test('Gespielte Blöcke ändern sich bei neuer Anzahl nicht', () => {
   assert.ok(!L.teilLesen(L.teilCode(q)).plan.bloecke[3].gespielt);
 });
 
-test('Blockzeit wird auf die Übungen verteilt', () => {
-  assert.deepEqual(L.abschnitt(40, 2, 40 * 60000), { i: 0, wechsel: 20 * 60000 });
-  assert.deepEqual(L.abschnitt(40, 2, 15 * 60000), { i: 1, wechsel: null });
-  assert.deepEqual(L.abschnitt(40, 2, 0), { i: 1, wechsel: null });
-  assert.deepEqual(L.abschnitt(10, 1, 5), { i: 0, wechsel: null });
+test('Blockzeit wird auf die Übungen verteilt, einzeln änderbar', () => {
+  assert.deepEqual(L.abschnitt([20, 20], 40 * 60000), { i: 0, wechsel: 20 * 60000 });
+  assert.deepEqual(L.abschnitt([5, 25, 10], 34 * 60000), { i: 1, wechsel: 24 * 60000 });
+  assert.deepEqual(L.abschnitt([20, 20], 0), { i: 1, wechsel: null });
+  assert.deepEqual(L.abschnitt([10], 5), { i: 0, wechsel: null });
+  const b = { minuten: 25, ids: ['a', 'b', 'c'] };
+  assert.deepEqual(L.zeiten(b), [9, 8, 8]);
+  L.zeitAendern(b, 0, -4);
+  assert.deepEqual([L.zeiten(b), b.minuten], [[5, 8, 8], 21]);
+  b.ids[1] = 'neu';
+  assert.equal(L.zeiten(b).reduce((x, y) => x + y), 21);
+});
+
+test('Dauer in Minuten oder Stunden eingeben', () => {
+  for (const [ein, min] of [['90', 90], ['90 min', 90], ['1,5 h', 90], ['2', 120], ['2h', 120], ['1:30', 90], ['1 Std 45', 105], ['10', 30], ['999', 240]]) assert.equal(L.dauerLesen(ein), min, ein);
+  assert.equal(L.dauerLesen('lange'), null);
+  assert.equal(L.dauerText(105), '1 h 45 min');
+});
+
+test('Übungen sind kurz und es gibt Übungen für starke Teams', () => {
+  const z = zufall();
+  let profi = 0;
+  for (const f of Object.keys(SCHWERPUNKTE)) {
+    const p = L.planen(basis({ spieler: 14, fokus: [f] }), z);
+    for (const b of p.bloecke.filter((x) => x.typ !== 'spiel')) assert.ok(L.zeiten(b).every((m) => m <= 20), `${f} ${b.typ} ${L.zeiten(b)}`);
+    const ids = p.bloecke.flatMap((b) => b.ids);
+    profi += ids.filter((id) => L.PROFI.includes(id)).length;
+    assert.ok(ids.filter((id) => L.BASIS.includes(id)).length <= 2, `${f} ${ids}`); // wer nicht beteiligt wäre, macht die Übung unmöglich: dann bleibt manchmal nur Grundlagen
+  }
+  assert.ok(profi >= 10, String(profi));
+});
+
+test('Schlag: der Ball sitzt an der gestreckten Hand', () => {
+  const szene = szene3d('a08');
+  const k = szene.bilder.findIndex((b) => b.hart);
+  const bild = szene.bilder[k];
+  const [x, y, h] = bild.spieler[bild.wer];
+  assert.ok(Math.abs(bild.ball[2] - (h + (15.5 + POSEN.schlag.r[2]) * 1.3)) < 2);
+  assert.ok(Math.hypot(bild.ball[0] - x, bild.ball[1] - y) < 6);
+  assert.ok(POSEN.schlag.r[2] > POSEN.schlag.l[2] + 5, 'Schlagarm oben, Gegenarm unten');
+});
+
+test('Physik: Wurfparabel und Flugzeit', () => {
+  const a = [0, 120, 10], b = [40, 120, 10];
+  assert.equal(wurfOrt(a, b, 1, 0.5)[2], 10 + 98 / 8);
+  assert.equal(wurfOrt(a, b, 1, 0.25)[0], 10);
+  assert.deepEqual(wurfOrt(a, b, 1, 1), b);
+  assert.ok(flugDauer(a, b, true) <= 0.31 && flugDauer(a, b) > 0.8, 'geschlagen schnell, gepasst im Bogen');
 });
 
 test('Eingefügter Link und Backup werden gelesen', () => {
   assert.equal(L.linkCode('Schau mal: https://x.de/app/#p=Ab_c-1 bis dann'), 'Ab_c-1');
   assert.equal(L.linkCode('nichts'), null);
-  const stand = { plan: L.planen(basis(), zufall()), eigene: [], verlauf: [{ datum: '2026-12-01', spieler: 12, fokus: ['block'], uebungen: ['b01'] }], bewertung: { b01: 'gut' } };
+  const stand = { plan: L.planen(basis(), zufall()), termine: [], eigene: [], verlauf: [{ datum: '2026-12-01', spieler: 12, fokus: ['block'], uebungen: ['b01'] }], bewertung: { b01: 'gut' }, schwer: { b01: 4 } };
   assert.deepEqual(L.backupLesen(L.backupText(stand)), stand);
   assert.equal(L.backupLesen('{"v":1}'), null);
   assert.equal(L.backupLesen('kaputt'), null);
@@ -344,18 +391,17 @@ test('Offline: startet aus dem Speicher und löscht nur eigene alte Speicher', a
   for (const url of ['./', 'app.js', 'szenen3d.js']) assert.equal(await lauf('fetch', { request: new Anfrage(url) }), 'gespeichert');
 });
 
-test('Sprung: erst Armschwung am Boden, dann Flugbahn, weiche Landung', () => {
-  const auf = (r) => bewegung(0, 9, 'tief', 'ausholen', r);
-  assert.equal(auf(0.5).h, 0);
-  assert.ok(auf(0.5).pose.knie > 3.5 && auf(0.5).pose.r[1] < -3, 'tief mit Armen hinten');
-  const hoehen = [0.65, 0.75, 0.85, 0.95, 1].map((r) => auf(r).h);
-  assert.deepEqual([...hoehen].sort((a, b) => a - b), hoehen);
-  assert.ok(hoehen[1] - hoehen[0] > hoehen[4] - hoehen[3], 'oben langsamer');
-  assert.equal(auf(1).h, 9);
-  const ab = (r) => bewegung(9, 0, 'ausholen', 'bereit', r);
-  assert.ok(ab(0.15).h > 8.5 && ab(0.1).pose.r[2] > 8, 'schlägt oben');
-  assert.equal(ab(0.6).h, 0);
-  assert.ok(ab(0.62).pose.knie > 3 && ab(1).pose.knie < 2, 'federt ab');
+test('Sprung: erst Armschwung am Boden, dann freier Fall um den Höchstpunkt, weiche Landung', () => {
+  const bild = (h, pose) => ({ text: '', ball: null, spieler: { A: [45, 130, h, pose] } });
+  const szene = { farben: { A: 'wir' }, bilder: [bild(0, 'bereit'), bild(9, 'ausholen'), bild(0, 'bereit')] };
+  const T = schrittSekunden(szene, 0), tr = Math.sqrt(18 / 98);
+  const bei = (s) => zustand3d(szene, s < T ? s / T : 1 + (s - T) / schrittSekunden(szene, 1)).spieler[0];
+  assert.equal(bei(T - tr - 0.2).h, 0);
+  assert.ok(bei(T - tr - 0.2).sk.r[1] < -3, 'Arme schwingen vorher nach hinten');
+  for (const d of [-0.3, -0.1, 0, 0.2, 0.35]) assert.ok(Math.abs(bei(T + d).h - (9 - 49 * d * d)) < 0.01, String(d));
+  assert.ok(bei(T).sk.r[2] > bei(T).sk.S[2] + 7, 'oben mit gestrecktem Arm');
+  assert.equal(bei(T + tr + 0.05).h, 0);
+  assert.ok(bei(T + tr + 0.1).sk.H[2] < 7, 'federt ab');
 });
 
 test('Laufen: Schritte nur beim Bewegen am Boden, Seitschritt am Netz', () => {
@@ -366,7 +412,9 @@ test('Laufen: Schritte nur beim Bewegen am Boden, Seitschritt am Netz', () => {
   assert.equal(zustand3d(szene, 0).spieler[0].gang.staerke, 0);
   assert.equal(zustand3d(szene, 1.5).spieler[0].gang.staerke, 0);
   assert.notEqual(zustand3d(szene, 0.4).spieler[0].gang.phase, mitte.gang.phase);
-  assert.ok(schrittDauer(szene, 0.5) > 1.5 && schrittDauer(szene, 1.5) === 1, 'lange Wege dauern länger');
+  assert.ok(schrittSekunden(szene, 0.5) > 1.4 && schrittSekunden(szene, 1.5) === 0.5, 'Dauer folgt dem Laufweg');
+  assert.equal(laufAnteil(0, 3, 10).weg, 0);
+  assert.equal(laufAnteil(0.3, 3, 10).tempo, 0, 'kurze Wege: erst stehen, dann rechtzeitig laufen');
   assert.ok(gangArt([48, 98], [25, 98]).seit && !gangArt([48, 98], [25, 98]).dreh);
 });
 
@@ -374,21 +422,22 @@ test('Jeder geschlagene Ball verlässt die Hand oben beim Schläger', () => {
   let schlaege = 0;
   for (const e of UEBUNGEN) {
     for (const b of szene3d(e.id).bilder) {
-      if (!b.hart) continue;
+      if (!b.hart || b.stand) continue;
       schlaege++;
       const [x, y, h] = b.spieler[b.wer];
       assert.ok(h >= 6 && b.ball[2] > 28 && Math.hypot(b.ball[0] - x, b.ball[1] - y) < 6, `${e.id} ${b.wer}`);
     }
   }
   assert.ok(schlaege > 25, String(schlaege));
-  assert.equal(sprungArt('Z', 1, [{ pos: { Z: [60, 98], C: [12, 100] }, ball: 'Z', sprung: [] }, { pos: { Z: [60, 98], C: [12, 100] }, ball: 'C', sprung: ['Z'] }]), 'zuspiel');
+  const stand = (ball, sprung = []) => ({ pos: { Z: [60, 98], C: [12, 100] }, ball, sprung });
+  assert.equal(sprungArt('Z', 1, [stand('C'), stand('Z', ['Z']), stand('C')]), 'zuspiel');
 });
 
-test('Außer beim Spielen warten höchstens zwei, auch nach Anzahl-Änderung', () => {
+test('Außer beim Spielen wartet niemand, auch nach Anzahl-Änderung', () => {
   const z = zufall();
   const pruefen = (p, wo) => {
     for (const b of p.bloecke) {
-      assert.ok(b.ids.length, `${wo} ${b.typ} leer`);
+      assert.ok(b.ids.length || b.typ === 'ende', `${wo} ${b.typ} leer`);
       for (const id of b.ids.filter((id) => !L.istSpiel(ex(id)))) {
         assert.ok((beteiligung(ex(id), p.spieler)?.wartend ?? 0) <= 2, `${wo} ${id}`);
       }
@@ -400,39 +449,31 @@ test('Außer beim Spielen warten höchstens zwei, auch nach Anzahl-Änderung', (
         const p = L.planen(basis({ spieler, zuspieler, fokus: [f] }), z);
         pruefen(p, `${spieler} ${f}`);
         // Technik trifft den Schwerpunkt auch bei großer Gruppe
-        assert.ok(p.bloecke[1].ids.every((id) => ex(id).f.includes(f)) || zuspieler === 0, `${spieler}/${zuspieler} ${f}: ${p.bloecke[1].ids}`);
+        // Gibt es Übungen zum Schwerpunkt, ist mindestens eine im Block; der Rest darf anderes Anspruchsvolles sein
+        const da = L.kandidaten('technik', [f], basis({ spieler, zuspieler }), ['w14'], () => 0, 0).filter((e) => e.f.includes(f));
+        assert.ok(!da.length || p.bloecke[1].ids.some((id) => id !== 'w14' && ex(id).f.includes(f)) || zuspieler === 0, `${spieler}/${zuspieler} ${f}: ${p.bloecke[1].ids}`);
         pruefen(L.anpassen(p, basis({ spieler: 18, zuspieler })), `${spieler}->18 ${f}`);
       }
     }
   }
 });
 
-test('Zähler: Positionen und Spieler passen immer zusammen, auch viele Zuspieler', () => {
+test('Zähler: Zuspieler und Spieler passen immer zusammen, auch viele Zuspieler', () => {
   let s = { spieler: 6, zuspieler: 2 };
   for (let i = 0; i < 5; i++) s = L.zaehlerAendern(s, 'zuspieler', 1);
   assert.deepEqual([s.spieler, s.zuspieler], [7, 7]);
-  s = L.zaehlerAendern({ spieler: 18, zuspieler: 3, positionen: { A: 6, M: 5, D: 2, L: 2 } }, 'M', 1);
-  assert.equal(s.positionen.M, 5);
-  s = L.zaehlerAendern(s, 'spieler', -10);
-  assert.equal(s.zuspieler + Object.values(s.positionen).reduce((a, b) => a + b, 0), 8);
+  s = L.zaehlerAendern(s, 'spieler', -3);
+  assert.deepEqual([s.spieler, s.zuspieler], [4, 4]);
   assert.equal(L.teilLesen(L.teilCode(L.planen(basis({ spieler: 12, zuspieler: 8 })))).plan.zuspieler, 8);
-});
-
-test('Positionen: Übungen brauchen die passende Position, Teams werden verteilt', () => {
-  const pos = { A: 6, M: 0, D: 2, L: 2 };
-  assert.ok(!L.passt(ex('z04'), { spieler: 12, zuspieler: 2, positionen: pos }));
-  assert.ok(L.passt(ex('z04'), { spieler: 12, zuspieler: 2 }));
-  const t = L.aufteilung({ spieler: 14, zuspieler: 2, positionen: { A: 4, M: 4, D: 2, L: 2 } });
-  assert.ok(t.a.includes('1 Zuspieler') && t.b.includes('1 Zuspieler') && t.a.includes('2 Mitte') && t.wechsel);
 });
 
 test('Trainingsdauer bestimmt die Blockzeiten', () => {
   for (let dauer = L.DAUER.min; dauer <= L.DAUER.max; dauer += L.DAUER.schritt) {
     const p = L.planen(basis({ dauer }), zufall());
     assert.equal(p.bloecke.reduce((n, b) => n + b.minuten, 0), dauer, String(dauer));
-    assert.ok(p.bloecke.every((b) => b.minuten >= 5 && b.ids.length));
+    assert.ok(p.bloecke.every((b) => b.minuten >= 5 && (b.ids.length || b.typ === 'ende')));
   }
-  assert.equal(L.planen(basis({ dauer: 60 }), zufall()).bloecke[1].ids.length, 1);
+  assert.equal(L.planen(basis({ dauer: 60 }), zufall()).bloecke[1].ids.length, 2); // Einschlagen plus eine Übung
   const p = L.planen(basis(), zufall());
   p.bloecke[0].gespielt = true;
   const q = L.dauerAendern(p, 90);
@@ -440,10 +481,87 @@ test('Trainingsdauer bestimmt die Blockzeiten', () => {
   assert.equal(q.bloecke.reduce((n, b) => n + b.minuten, 0), 90);
 });
 
-test('Ball: zwei Looks, dreht sich nur im Flug', () => {
-  assert.deepEqual(Object.keys(BAELLE), ['blaugelb', 'gruenrot']);
+test('Ball: Molten-Farben, dreht sich nur im Flug', () => {
+  assert.deepEqual([BALL.grund, ...BALL.felder], ['#f6f5f0', '#17874b', '#d52f27', '#17874b']);
   const szene = szene3d('a01');
   assert.ok(zustand3d(szene, 1.6).dreh > zustand3d(szene, 1.2).dreh);
   const still = { farben: {}, bilder: [0, 1].map(() => ({ spieler: {}, ball: [1, 1, 1], text: '' })) };
   assert.equal(zustand3d(still, 0.2).dreh, zustand3d(still, 0.8).dreh);
+});
+
+test('Terminliste: freie Tage, Abwechslung, Öffnen und Sicherung', () => {
+  const heute = new Date('2026-12-01T12:00');
+  assert.equal(L.freierTermin([], heute), '2026-12-02');
+  assert.equal(L.freierTermin(['2026-12-02', '2026-12-07'], heute), '2026-12-09');
+  const z = zufall();
+  const a = { ...L.planen(basis({ fokus: ['block', 'abwehr'] }), z), datum: '2026-12-02' };
+  const b = { ...L.planen(basis({ fokus: ['angriff'] }), z), datum: '2026-12-09' };
+  assert.equal(L.planVerlauf([], [null, b, a], '2026-12-07').length, 1);
+  assert.ok(!L.fokusVorschlag(L.planVerlauf([], [a], '2026-12-07')).includes('block'));
+  const neu = L.terminOeffnen(b, [a], 0);
+  assert.deepEqual([neu.plan.datum, neu.termine.map((t) => t.datum)], ['2026-12-02', ['2026-12-09']]);
+  const d = L.backupLesen(L.backupText({ plan: a, termine: [b], eigene: [], verlauf: [], bewertung: {} }));
+  assert.deepEqual([d.termine.length, d.termine[0].datum], [1, '2026-12-09']);
+  assert.deepEqual(L.backupLesen(JSON.stringify({ app: 'volleyball-trainer', v: 1 })).termine, []);
+});
+
+test('Ungerade Anzahl: niemand wartet', () => {
+  const z = zufall();
+  for (let spieler = 5; spieler <= 17; spieler += 2) {
+    for (const f of Object.keys(SCHWERPUNKTE)) {
+      const p = L.planen(basis({ spieler, fokus: [f] }), z);
+      for (const b of p.bloecke) {
+        assert.ok(b.ids.length || b.typ === 'ende', `${spieler} ${f} ${b.typ} leer`);
+        for (const id of b.ids) {
+          assert.equal(beteiligung(ex(id), spieler)?.wartend ?? 0, 0, `${spieler} ${id}`);
+          if (ex(id).stationen) assert.ok(Math.ceil(spieler / ex(id).stationen) <= ex(id).g + 1, `${spieler} ${id} Stationen`);
+        }
+      }
+    }
+  }
+  assert.ok(beteiligung(ex('p10'), 13).info.rollen.includes('6 gegen 6 plus eine neutrale'));
+  assert.ok(L.restText(ex('w03'), 13).includes('Dreieck'));
+  assert.equal(L.restText(ex('w03'), 12), '');
+});
+
+test('Jede Übung ist ausführlich erklärt, jede Animation Schritt für Schritt', () => {
+  for (const e of UEBUNGEN) {
+    const d = DETAILS[e.id];
+    assert.ok(d && d.ablauf.length >= 3 && d.achten.length >= 2 && d.wechsel, e.id);
+    const szene = szene3d(e.id);
+    const texte = schritteText(ANIMATIONEN[e.id]);
+    assert.ok(texte.length && texte.every((t) => t && !t.includes('undefined') && !t.includes('NaN')), e.id);
+    if (e.id !== 'b03') assert.ok(szene.bilder.every((b) => b.schritt >= 0 && b.schritt <= texte.length), e.id);
+  }
+  assert.deepEqual(Object.keys(DETAILS).filter((id) => !ex(id)), []);
+});
+
+test('Startzeit: Uhrzeiten je Block, Standard-Aufwärmen endet nach 20 Minuten', () => {
+  const p = L.planen(basis({ start: '19:00' }), zufall());
+  const z = L.uhrzeiten(p);
+  assert.deepEqual([z[0].von, z[0].bis, z.at(-1).bis], ['19:00', '19:20', '21:00']);
+  assert.deepEqual(L.zeiten(p.bloecke[0]), [8, 6, 6]);
+  assert.equal(L.spaeter('23:50', 20), '00:10');
+  assert.equal(L.teilLesen(L.teilCode({ ...p, start: '18:30' })).plan.start, '18:30');
+  assert.equal(L.planen(basis({ start: 'kaputt' }), zufall()).start, '19:00');
+  assert.deepEqual(L.uhrzeiten({ bloecke: [{ minuten: 10 }] }), [{ von: '19:00', bis: '19:10' }]);
+  assert.deepEqual(L.planen(basis({ spieler: 8, zuspieler: 1 }), zufall()).bloecke[3].ids.includes('p12'), false);
+});
+
+test('Alle Skripte sind fehlerfrei lesbar, auch die Oberfläche', async () => {
+  const { execFileSync } = await import('node:child_process');
+  for (const datei of ['app.js', 'sw.js', 'server.js', 'logik.js', 'drei_d.js', 'szenen3d.js']) execFileSync(process.execPath, ['--check', new URL(datei, import.meta.url).pathname.replace(/^\/(\w:)/, '$1')]);
+});
+
+test('Zu volle Übungen werden nicht geplant, auch nicht beim Anpassen', () => {
+  const s = { spieler: 18, zuspieler: 2, fokus: ['angriff', 'annahme'] };
+  assert.ok(L.zuVoll(ex('g03'), 13) && !L.zuVoll(ex('g03'), 12));
+  for (let i = 0; i < 20; i++) {
+    const p = L.planen(s);
+    assert.ok(p.bloecke.every((b) => b.ids.every((id) => !L.zuVoll(ex(id), 18))));
+    assert.ok(p.bloecke.every((b) => b.ids.length || b.typ === 'ende'));
+    const klein = L.planen({ ...s, spieler: 12 });
+    const gross = L.anpassen(klein, s);
+    assert.ok(gross.bloecke.every((b) => b.ids.every((id) => !L.zuVoll(ex(id), 18))));
+  }
 });

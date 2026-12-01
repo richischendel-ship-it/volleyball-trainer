@@ -32,12 +32,28 @@ section[data-typ] { padding-top: 0; overflow: hidden; }
 section[data-typ] > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 -12px 4px; padding: 6px 12px; background: var(--rot); color: #fff; }
 .start { background: var(--gelb); border-color: var(--gelb); color: var(--schwarz); font-weight: 800; white-space: nowrap; }
 .start:focus-visible { outline-color: #fff; }
+.start:disabled { background: #fff; border-color: #fff; opacity: 1; }
+button.losgehts { background: var(--gelb); border-color: var(--gelb); color: var(--schwarz); min-height: 64px; font-size: 1.1rem; }
+button.neustart { display: block; width: 100%; margin: 0 0 8px; }
 .zaehler { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
 .zaehler div { display: flex; align-items: center; }
 .zaehler button { width: 52px; font-size: 1.4rem; }
-.zaehler b { width: 48px; text-align: center; font-size: 1.4rem; }
+.zaehler b { padding: 0 8px; min-width: 48px; text-align: center; font-size: 1.4rem; }
 .chips, .reihe { display: flex; flex-wrap: wrap; gap: 8px; }
 .reihe { margin-top: 8px; }
+summary small { color: var(--leise); font-weight: 400; white-space: nowrap; }
+.zeitwahl { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.zeitwahl span { flex: 1; font-size: .9rem; color: var(--leise); }
+.zeitwahl button { width: 48px; font-size: 1.3rem; }
+.zeitwahl b { min-width: 56px; text-align: center; }
+.zaehler b { white-space: nowrap; }
+.dauerfeld { font-size: .9rem; }
+input.regler { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 4px 0 8px; padding: 0; border: 0 !important; background: transparent !important; touch-action: pan-y; cursor: grab; }
+.regler:active { cursor: grabbing; }
+.regler::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: #8a8a90; }
+.regler::-webkit-slider-thumb { -webkit-appearance: none; width: 36px; height: 36px; margin-top: -13px; border-radius: 50%; background: #ffef08; border: 4px solid #b0190e; }
+.regler::-moz-range-track { height: 10px; border-radius: 5px; background: #8a8a90; }
+.regler::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: #ffef08; border: 4px solid #b0190e; }
 .reihe button { flex: 1 1 auto; }
 .werkzeug { flex-wrap: nowrap; gap: 6px; }
 .werkzeug button { font-weight: 400; font-size: .85rem; padding: 6px; white-space: nowrap; }
@@ -100,10 +116,174 @@ summary small { color: var(--leise); font-weight: 400; white-space: nowrap; }
 #tuebung { display: block; font-weight: 600; margin-bottom: 8px; }
 #meldung { position: fixed; left: 12px; right: 12px; top: 58px; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: 616px; margin: 0 auto; padding: 8px 8px 8px 14px; background: var(--schwarz); color: #fff; border: 2px solid var(--gelb); border-radius: 8px; box-shadow: 0 4px 16px #0005; }
 #timer.ende div { flex-wrap: wrap; }
+body.live .marke, body.live nav { display: none; }
+body.live main { max-width: 1000px; }
+.livekopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.livekopf h2 { margin: 0; font-size: 1.15rem; }
+.livekopf button { white-space: nowrap; }
+.live .feld3d { max-width: none; aspect-ratio: auto; margin: 8px 0; }
+.livetext { font-size: 1.2rem; }
+.erklaerung h3 { margin: 8px 0; }
+.zahnrad { margin-left: auto; background: transparent; color: #fff; border: 1px solid #fff8; border-radius: 999px; padding: 6px 12px; font-size: .85rem; white-space: nowrap; }
+
+/* Handyansicht am PC: alles in einer schmalen Spalte */
+@media (min-width: 700px) {
+  html:has(body.handy) { background: #2a2b30; }
+  body.handy { max-width: 400px; margin: 0 auto; min-height: 100vh; box-shadow: 0 0 0 8px #101012; }
+  body.handy #timer, body.handy.live #timer { left: 50%; right: auto; width: 400px; transform: translateX(-50%); }
+  body.handy #meldung { max-width: 376px; }
+  body.handy .zahnrad { font-size: 0; padding: 6px 10px; }
+  body.handy .zahnrad::before { content: '⚙'; font-size: 1.1rem; }
+  body.handy #tzeit { font-size: 3.4rem; }
+}
+.uhrzeit { display: block; font-size: .85rem; font-weight: 600; text-transform: none; color: var(--gelb); }
+h4 { margin: 12px 0 4px; }
+body.live #timer { padding-top: 4px; }
+body.live #tzeit { font-size: 3.4rem; }
 fieldset.positionen { display: block; }
 .positionen .zaehler { margin: 4px 0; }
 .kopf details { border-top-color: #444; }
-.ballwahl { align-items: center; }
-.ballwahl button { flex: 1 1 0; }
 .teams { background: var(--grund); border-radius: 6px; padding: 8px; }
 @keyframes blink { 50% { background: var(--gelb); color: var(--schwarz); } }
+
+/* ---------- Designs, in den Einstellungen wählbar ---------- */
+/* Gemeinsam: moderne Knöpfe, Felder und Karten */
+body[data-design] { --akz: var(--rot); --akzf: #fff; --knopf: #eeeef2; --feld: #fff; --r: 12px; }
+body[data-design] button { background: var(--knopf); border-color: transparent; border-radius: var(--r); color: var(--text); }
+body[data-design] button.haupt, body[data-design] .film[aria-expanded="true"] { background: var(--akz); border-color: var(--akz); color: var(--akzf); text-transform: none; font-size: 1.05rem; }
+body[data-design] button.an { background: var(--akz); border-color: var(--akz); color: var(--akzf); }
+body[data-design] button.losgehts, body[data-design] .start { background: var(--akz); border-color: var(--akz); color: var(--akzf); }
+body[data-design] .start:disabled { background: var(--knopf); border-color: var(--knopf); color: var(--text); }
+body[data-design] .film { background: transparent; border: 1.5px solid var(--akz); color: var(--text); }
+body[data-design] .karte, body[data-design] .kopf { background: var(--karte); color: var(--text); border: 0; border-radius: calc(var(--r) + 4px); padding: 14px; box-shadow: 0 4px 16px #0000000f; }
+body[data-design] section[data-typ] { padding-top: 0; }
+body[data-design] .kopf h2 { color: var(--text); font-size: 1.35rem; }
+body[data-design] .kopf .klein { color: var(--leise); }
+body[data-design] .kopf details { border-top-color: var(--rand); }
+body[data-design] section[data-typ] > header { margin: 0 -14px 4px; padding: 10px 14px; }
+body[data-design] input:not([type=checkbox]):not(.regler), body[data-design] select, body[data-design] textarea { background: var(--feld); color: var(--text); border: 1.5px solid var(--rand); border-radius: var(--r); padding: 10px 12px; min-height: 48px; }
+body[data-design] fieldset { border-color: var(--rand); border-radius: var(--r); }
+body[data-design] .zaehler div, body[data-design] .zeitwahl { gap: 4px; }
+body[data-design] .zaehler button, body[data-design] .zeitwahl button { border-radius: 999px; width: 46px; }
+body[data-design] .chip { border-radius: 999px; }
+body[data-design] .regler::-webkit-slider-runnable-track { background: var(--knopf); height: 8px; }
+body[data-design] .regler::-webkit-slider-thumb { background: #fff; border-color: var(--akz); margin-top: -14px; box-shadow: 0 2px 8px #0005; }
+body[data-design] summary::marker { color: var(--akz); }
+body[data-design] .achtung, body[data-design] .hinweis { color: #181818; }
+body[data-design] .auswahl, body[data-design] .orga.wartet, body[data-design] .teams { background: var(--knopf); border-radius: var(--r); }
+body[data-design] .auswahl button { background: var(--karte); }
+body[data-design] #timer.ende { top: 0; bottom: 0; background: var(--rot); color: #fff; margin: 0; border: 0; border-radius: 0; }
+body[data-design] #timer.ende #tzeit { color: #fff; }
+
+body[data-design] .zahnrad { background: transparent; color: #fff; border: 1px solid #fff8; border-radius: 999px; }
+body[data-design="h"] .zahnrad { color: #111; border-color: #ddd; }
+
+/* C: Ruhig und schlicht */
+body[data-design="c"] { --grund: #f2f2f6; --karte: #fff; --text: #151517; --leise: #6e6e76; --rand: #e3e3e9; }
+body[data-design="c"] section[data-typ] > header { background: transparent; color: var(--text); border-bottom: 1px solid var(--rand); }
+body[data-design="c"] .uhrzeit { color: var(--rot); }
+body[data-design="c"] #timer { background: #fff; color: var(--text); }
+body[data-design="c"] #tzeit { color: var(--rot); }
+
+/* B: Dunkle Arena */
+body[data-design="b"] { --grund: #0e0f13; --karte: #1a1c23; --text: #f5f5f7; --leise: #a0a5b2; --rand: #30333e; --knopf: #2a2d37; --feld: #22242d; --akz: #ffef08; --akzf: #101012; --r: 14px; color-scheme: dark; }
+body[data-design="b"] .marke { background: linear-gradient(120deg, #d1210f, #7c0f08); }
+body[data-design="b"] section[data-typ] > header { background: transparent; color: var(--text); border-bottom: 1px solid var(--rand); }
+body[data-design="b"] .karte, body[data-design="b"] .kopf { border: 1px solid var(--rand); }
+body[data-design="b"] .kopf h2 { color: var(--gelb); }
+body[data-design="b"] button.losgehts { border-radius: 999px; box-shadow: 0 0 22px #ffef0844; }
+body[data-design="b"] button:focus-visible, body[data-design="b"] summary:focus-visible { outline-color: var(--gelb); }
+body[data-design="b"] #timer { background: #1a1c23; }
+
+/* F: Taktiktafel */
+body[data-design="f"] { --grund: #f6efe2; --karte: #fffaf0; --text: #2b1d14; --leise: #7d6554; --rand: #d9c6a8; --knopf: #f1e4cf; --feld: #fffdf7; --akz: #b8431f; --akzf: #fff; --r: 8px; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+body[data-design="f"] .marke { border-bottom: 5px double #fffaf0; }
+body[data-design="f"] nav { background: var(--grund); border: 0; gap: 6px; padding: 8px 8px 6px; max-width: 640px; margin: 0 auto; }
+body[data-design="f"] nav button { border: 2px solid var(--text); background: transparent; color: var(--text); text-transform: none; font-size: .95rem; }
+body[data-design="f"] nav button.an { background: var(--text); border-color: var(--text); color: #ffd900; }
+body[data-design="f"] .karte, body[data-design="f"] .kopf { border: 2px solid var(--text); box-shadow: 4px 4px 0 #2b1d1422; }
+body[data-design="f"] section[data-typ] > header { background: var(--text); color: #fffaf0; }
+body[data-design="f"] .uhrzeit { color: #ffd900; }
+body[data-design="f"] #timer { background: #2b1d14; }
+body[data-design="f"] #timer button { background: #4a3527; color: #fffaf0; }
+
+/* H: Zeitachse */
+body[data-design="h"] { --grund: #fff; --karte: #fff; --text: #111; --leise: #777; --rand: #e8e8e8; --knopf: #f4f4f4; --r: 8px; }
+body[data-design="h"] .marke { background: #fff; color: #111; border-bottom: 1px solid var(--rand); }
+body[data-design="h"] .marke span { color: var(--rot); }
+body[data-design="h"] .karte { border: 1px solid var(--rand); box-shadow: none; }
+body[data-design="h"] .kopf { box-shadow: none; padding: 4px 2px; }
+body[data-design="h"] section[data-typ]:not(.live) { position: relative; overflow: visible; margin: 0 0 0 14px; padding: 0 0 8px 20px; border: 0; border-left: 3px solid var(--rand); border-radius: 0; }
+body[data-design="h"] section[data-typ]:not(.live)::before { content: ''; position: absolute; left: -9px; top: 14px; width: 15px; height: 15px; border-radius: 50%; background: #fff; border: 3px solid var(--rot); }
+body[data-design="h"] section[data-typ]:not(.live) > header { margin: 0; padding: 6px 0; background: transparent; color: var(--text); }
+body[data-design="h"] section[data-typ]:not(.live) h3 { display: flex; flex-direction: column-reverse; }
+body[data-design="h"] .uhrzeit { color: var(--rot); font-size: 1rem; font-weight: 800; }
+body[data-design="h"] #timer { background: #fff; color: var(--text); border-top: 1px solid var(--rand); }
+body[data-design="h"] #tzeit { color: var(--rot); font-weight: 300; }
+
+/* Reiter unten am Daumen (B, C, H) */
+body:is([data-design="b"], [data-design="c"], [data-design="h"]) nav { position: fixed; top: auto; bottom: 0; left: 0; right: 0; z-index: 3; background: var(--karte); border: 0; border-top: 1px solid var(--rand); padding-bottom: env(safe-area-inset-bottom); }
+body:is([data-design="b"], [data-design="c"], [data-design="h"]) nav button { min-height: 62px; padding: 4px 0; border-radius: 0; background: transparent; color: var(--leise); text-transform: none; font-size: .75rem; letter-spacing: 0; }
+body:is([data-design="b"], [data-design="c"], [data-design="h"]) nav button::before { display: block; font-size: 1.2rem; line-height: 1.4; }
+body:is([data-design="b"], [data-design="c"], [data-design="h"]) nav button[data-s="plan"]::before { content: '▶'; }
+body:is([data-design="b"], [data-design="c"], [data-design="h"]) nav button[data-s="planen"]::before { content: '▦'; }
+body:is([data-design="b"], [data-design="c"], [data-design="h"]) nav button[data-s="uebungen"]::before { content: '◎'; }
+body:is([data-design="b"], [data-design="c"], [data-design="h"]) nav button[data-s="verlauf"]::before { content: '↺'; }
+body:is([data-design="b"], [data-design="c"], [data-design="h"]) nav button.an { background: transparent; color: var(--akz); font-weight: 800; }
+body:is([data-design="b"], [data-design="c"], [data-design="h"]):not(.live) main { padding-bottom: 96px; }
+body:is([data-design="b"], [data-design="c"], [data-design="h"]).mit-timer:not(.live) main { padding-bottom: 340px; }
+body:is([data-design="b"], [data-design="c"], [data-design="h"]):not(.live) #timer:not(.ende) { bottom: calc(63px + env(safe-area-inset-bottom)); }
+body.live nav { display: none !important; }
+
+/* Auswahl in den Einstellungen */
+.designs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+body[data-design] .designs button { min-height: 56px; border: 2px solid var(--rand); }
+body[data-design] .designs button.an { border-color: var(--akz); }
+
+@media (min-width: 700px) {
+  body.handy nav { left: 50% !important; right: auto !important; width: 400px; }
+  body.handy:is([data-design="b"], [data-design="c"], [data-design="h"]) nav { transform: translateX(-50%); }
+  body.handy[data-design="f"] nav { left: auto !important; width: auto; }
+}
+@media (max-width: 699px), (pointer: coarse) { .nurpc { display: none; } }
+@media (max-width: 699px) { .zahnrad { font-size: 0; padding: 6px 10px; } .zahnrad::before { content: '⚙'; font-size: 1.1rem; } }
+
+/* Wappen, Name und Zahnrad bleiben beim Scrollen oben */
+.marke { position: sticky; top: 0; z-index: 3; }
+body[data-design="f"] nav { top: var(--kopfhoehe, 80px); }
+#meldung { top: calc(var(--kopfhoehe, 74px) + 6px); }
+
+/* Meldung: kleine Pille, antippen räumt sie weg */
+#meldung { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); margin: 0; gap: 6px; padding: 4px 4px 4px 12px; border-width: 1px; border-radius: 999px; font-size: .85rem; cursor: pointer; }
+#meldung[hidden] { display: none; }
+body[data-design] #meldung button { width: auto; min-height: 32px; margin: 0; padding: 4px 10px; font-size: .85rem; border-radius: 999px; white-space: nowrap; }
+body[data-design] #meldung .zu { min-width: 32px; background: transparent; color: #fff; border: 0; box-shadow: none; }
+
+/* Trainer-Ansicht: Ansage oben, Kontrolle daneben im Blick, großer Weiter-Knopf */
+.livekopf p { margin: 0; }
+.ansage { margin: 8px 0; }
+.ansage .aufbau { margin: 0 0 6px; font-size: 1.15rem; font-weight: 700; }
+.ansage ol { margin: 0 0 8px; padding-left: 22px; font-size: 1.1rem; line-height: 1.35; }
+.ansage ol li { margin-bottom: 3px; }
+.kontrolle { padding: 8px 10px; background: var(--gelb); color: #181818; border-radius: 10px; }
+.kontrolle h3 { margin: 0 0 2px; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: #181818; }
+.kontrolle ul { margin: 0; padding-left: 20px; font-weight: 700; }
+.ansage .achtung { margin: 8px 0 0; }
+.vorschau, .erklaerung { margin: 8px 0; }
+.vorschau > summary, .erklaerung > summary { padding: 10px 0; }
+.vorschau .ansage { opacity: .9; }
+#timer #tweiter { order: -1; flex: 1 0 100%; max-width: 420px; min-height: 52px; font-size: 1.1rem; font-weight: 800; }
+#timer div { flex-wrap: wrap; }
+body[data-design] #timer #tweiter { background: var(--rot); color: #fff; }
+body[data-design] #timer.ende #tweiter { background: #fff; color: #181818; }
+body.live #tzeit { font-size: 2.4rem; line-height: 1.1; }
+body.live #tname { display: none; }
+body.live #tuebung { font-size: .8rem; }
+body.live main { padding-bottom: 250px; }
+
+/* Schwierigkeit */
+.stufe { font-size: .72em; letter-spacing: .08em; color: var(--rot); white-space: nowrap; }
+.reihe.schwer { align-items: center; gap: 6px; }
+.reihe.schwer > span { margin-right: 4px; font-size: .9rem; }
+.reihe.schwer button { min-width: 40px; }
+.reihe.schwer button.an { background: var(--rot); color: #fff; }
