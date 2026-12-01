@@ -1,24 +1,24 @@
 // Bei jeder Änderung an der App VERSION hochzählen.
-const VERSION = 'v10';
+const VERSION = 'v13';
+const SPEICHER = `volleyball-${VERSION}`;
 const DATEIEN = ['./', 'index.html', 'style.css', 'app.js', 'logik.js', 'uebungen.js', 'animationen.js', 'orga.js', 'drei_d.js', 'rollen.js', 'szenen3d.js', 'manifest.json', 'logo.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(DATEIEN.map((d) => new Request(d, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SPEICHER).then((c) => c.addAll(DATEIEN.map((d) => new Request(d, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
+  // Nur eigene alte Speicher löschen: Auf github.io teilen sich alle Projekte eine Adresse
   e.waitUntil(caches.keys()
-    .then((k) => Promise.all(k.filter((n) => n !== VERSION).map((n) => caches.delete(n))))
+    .then((k) => Promise.all(k.filter((n) => n !== SPEICHER && /^(volleyball-)?v\d+$/.test(n)).map((n) => caches.delete(n))))
     .then(() => self.clients.claim()));
 });
-// Erst das Netz (immer aktuell, am Zwischenspeicher des Browsers vorbei), ohne Netz der Speicher
+// Erst der Speicher: startet auch bei schlechtem Empfang sofort und mischt keine Versionen.
+// Updates kommen über eine neue VERSION, die App zeigt dann "Neu laden".
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    fetch(e.request, { cache: 'no-cache' })
-      .then((r) => {
-        if (r.ok) { const kopie = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, kopie)); }
-        return r;
-      })
-      .catch(() => caches.match(e.request, { ignoreSearch: true })),
+    caches.open(SPEICHER)
+      .then((c) => c.match(e.request, { ignoreSearch: true }))
+      .then((treffer) => treffer || fetch(e.request)),
   );
 });

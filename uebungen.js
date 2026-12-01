@@ -20,8 +20,44 @@ export const SCHWERPUNKTE = {
   system: '5:1-Läuferwege',
 };
 
+// Sicherheitshinweise, ebenfalls ungeprüft
+const SAMMELN = 'Keine Bälle im Zielfeld liegen lassen. Wer sammelt, behält die Aufschläger im Blick.';
+const NETZ = 'Kein Fuß über die Mittellinie. Bälle unter dem Netz sofort wegrollen.';
+const ANGRIFF = 'Erst anwerfen, wenn Anlauf und Landung frei von Bällen sind. Sammler stehen mit Blick zum Angriff.';
+const FELD = 'Rollt ein Ball ins Feld, sofort „Stopp“ rufen.';
+const ZIELMATTE = 'Matten nur dort, wo niemand anläuft, springt oder landet.';
+const ABSTAND = 'Genug Abstand zwischen den Feldern.';
+const ACHTUNG = {
+  w02: 'Locker beginnen, erst nach und nach härter und weiter.',
+  w04: FELD,
+  w06: 'Versetzt zur anderen Netzseite stehen, Abstand zum Vordermann halten.',
+  w07: 'Beidbeinig und leise landen, Matten dürfen nicht rutschen.',
+  w08: 'Erst nach Einlaufen und Schultern. Matten dicht und rutschfest, keine Bälle im Landebereich.',
+  a01: `${SAMMELN} ${ZIELMATTE}`, a02: SAMMELN, a03: SAMMELN, a04: SAMMELN,
+  n01: SAMMELN, n02: SAMMELN, n03: ANGRIFF, n04: ZIELMATTE,
+  z03: ZIELMATTE, z04: ANGRIFF, z05: ANGRIFF,
+  g01: ANGRIFF, g02: ANGRIFF, g03: `${ANGRIFF} ${ZIELMATTE}`, g04: `${ANGRIFF} ${NETZ}`,
+  b01: `Zuwerfer bleibt eine Armlänge vom Netz weg. ${NETZ}`, b02: NETZ,
+  b03: `${NETZ} Außen und Mitte sprechen ab, wer wo landet.`, b04: NETZ,
+  d02: 'Angreifer schlagen erst, wenn die Abwehr bereit ist.', d03: FELD, d04: NETZ,
+  s01: FELD, s02: NETZ, s03: FELD,
+  p01: `${ABSTAND} ${FELD}`, p02: FELD, p03: FELD, p04: FELD,
+  p05: `Der neutrale Zuspieler wechselt nur bei totem Ball die Seite. ${FELD}`, p06: FELD, p07: FELD, p08: FELD,
+  p09: `${ABSTAND} ${FELD}`,
+  n05: 'Alle Bahnen schlagen in dieselbe Richtung, 3 m Abstand halten.',
+  n06: `Nur in der eigenen Bahn aufschlagen. ${SAMMELN}`,
+  g05: 'Quer zum Feld mit 2 m Abstand, alle schlagen in dieselbe Richtung.',
+  b05: 'Abstand zu den Nachbargruppen, Würfe bleiben in der eigenen Bahn.',
+  d05: 'Quer zum Feld mit 2 m Abstand, erst werfen, wenn die Abwehr bereit ist.',
+  s04: 'Angriffe werden im Sprung gefangen, nicht über das Netz geschlagen.',
+  s05: 'Laufwege der Gruppen kreuzen sich nicht.',
+  e01: `${SAMMELN} ${ZIELMATTE}`, e03: 'Sauber vor schnell, bei Schulterschmerz aufhören.', e04: FELD,
+};
+// So viele Gruppen haben gleichzeitig Platz (Netzpositionen oder Zielmatten)
+const STATIONEN = { z01: 4, z03: 4, n04: 4, g02: 6, n05: 6, s05: 6 };
+
 const u = (id, block, name, f, min, max, z, g, text, material = '') =>
-  ({ id, block, name, f: f ? f.split(' ') : [], min, max, z, g, text, material });
+  ({ id, block, name, f: f ? f.split(' ') : [], min, max, z, g, text, material, achtung: ACHTUNG[id] ?? '', stationen: STATIONEN[id] ?? 0 });
 
 export const UEBUNGEN = [
   // Aufwärmen
@@ -77,6 +113,15 @@ export const UEBUNGEN = [
   u('s01', 'technik', 'Alle 6 Rotationen mit Aufschlag', 'system annahme', 7, 18, 1, 0, 'Pro Rotation 4 Aufschläge: Annahme, Läuferweg, Angriff. Erst weiterdrehen, wenn 2 Angriffe sauber waren.'),
   u('s02', 'technik', 'Transition Block zu Angriff', 'system block angriff', 8, 18, 1, 0, 'Blocksprung, vom Netz lösen, Ball wird eingeworfen, sofort Angriff. Zuspieler übt den Weg aus der Abwehr.'),
   u('s03', 'technik', 'Zuspieler vorn und hinten', 'system zuspiel', 6, 12, 1, 0, 'Abwechselnd Rotation mit Zuspieler vorn (2 Angreifer) und hinten (3 Angreifer). Lösungen kurz besprechen.'),
+
+  // Alle gleichzeitig, auch bei großer Gruppe
+  u('n05', 'technik', 'Annahme zu dritt in Querbahnen', 'annahme', 4, 18, 0, 3, 'Quer über das Feld: Eine Person schlägt oder wirft aus 6 m, eine nimmt an, eine fängt als Zuspielziel. Nach 8 Bällen weiterrotieren.'),
+  u('n06', 'technik', 'Annahme in zwei Längsbahnen', 'annahme aufschlag', 12, 18, 0, 0, 'Feld längs teilen. Je Bahn Aufschlag von gegenüber, zwei in der Annahme, ein Ziel am Netz. Alle anderen sammeln und reichen an. Nach 8 Aufschlägen rotieren.'),
+  u('g05', 'technik', 'Schlagtechnik zu zweit', 'angriff', 4, 18, 0, 2, 'Ball selbst anwerfen und über den Boden zum Partner schlagen. Erst im Stand, dann mit zwei Schritten Anlauf. Auf Handgelenk und hohen Treffpunkt achten.'),
+  u('b05', 'technik', 'Blockschritte an der Linie', 'block', 4, 18, 0, 3, 'An einer Bodenlinie: Eine Person zeigt die Seite an, eine läuft die Blockschritte und springt, eine wirft ihr von gegenüber den Ball über Kopfhöhe zum Zurückdrücken. Nach 8 Sprüngen wechseln.'),
+  u('d05', 'technik', 'Reaktionsabwehr zu zweit', 'abwehr', 4, 18, 0, 2, 'Partner wirft oder schlägt aus 4 m kurz, lang, links und rechts. Die Abwehr spielt hoch zurück. Nach 10 Bällen wechseln.'),
+  u('s04', 'technik', '5:1-Läuferwege in zwei Sechsern', 'system', 14, 18, 2, 0, 'Ein Sechser je Feldhälfte, ein eigener Zuwerfer am Netz. Annahme, Zuspieler läuft, alle laufen an, der Angriff wird im Sprung gefangen. Nach 3 Bällen weiterdrehen.'),
+  u('s05', 'technik', 'Zuspieler-Läuferweg zu dritt', 'system zuspiel', 4, 18, 0, 3, 'Eine Person wirft an, eine startet von „Position 1“, läuft ans Netz (Linie) und spielt zur dritten. Nach 5 Läufen wechseln.'),
 
   // Spielformen
   u('p01', 'spiel', '2 gegen 2 im Kurzfeld', 'abwehr zuspiel', 4, 9, 0, 2, 'Zwei Kurzfelder nebeneinander, drei Kontakte Pflicht. Wechsel nach 3 Punkten.'),

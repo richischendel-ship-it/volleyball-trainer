@@ -2,7 +2,8 @@
 :root { --rot: #b0190e; --dunkelrot: #520c06; --gelb: #ffef08; --schwarz: #111; --grund: #eaeaea; --karte: #fff; --text: #181818; --leise: #5a5a5a; --rand: #d4d4d4; color-scheme: light; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 16px/1.45 Montserrat, "Segoe UI", system-ui, sans-serif; background: var(--grund); color: var(--text); }
-body.mit-timer main { padding-bottom: 230px; }
+body.mit-timer main { padding-bottom: 270px; }
+[hidden] { display: none !important; }
 
 .marke { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: var(--rot); color: #fff; }
 .marke img { width: 44px; height: auto; filter: drop-shadow(0 2px 3px #0006); }
@@ -62,7 +63,7 @@ fieldset { border: 1px solid var(--rand); border-radius: 6px; display: flex; fle
 #tname { display: block; font-weight: 800; text-transform: uppercase; }
 #tzeit { display: block; font-size: 5rem; font-weight: 900; line-height: 1.1; color: var(--gelb); font-variant-numeric: tabular-nums; }
 #timer div { display: flex; gap: 8px; justify-content: center; }
-#timer button { flex: 1; max-width: 200px; }
+#timer button { flex: 1; max-width: 200px; padding: 8px 4px; }
 #timer.bald { background: var(--dunkelrot); }
 #timer.ende { top: 0; display: flex; flex-direction: column; justify-content: center; border: 0; background: var(--rot); animation: blink 1s steps(1) infinite; }
 #timer.ende #tzeit { color: inherit; }
@@ -91,4 +92,18 @@ fieldset { border: 1px solid var(--rand); border-radius: 6px; display: flex; fle
 .feld .warte text { fill: #fff; font-size: 7px; }
 .orga { font-size: .92rem; margin: 6px 0; }
 .orga.wartet { background: var(--grund); border: 2px dashed var(--leise); border-radius: 6px; padding: 8px; }
+summary small { color: var(--leise); font-weight: 400; white-space: nowrap; }
+.achtung { background: #fffbc2; border-left: 4px solid var(--rot); border-radius: 4px; padding: 8px; font-size: .92rem; margin: 6px 0; }
+.linkfeld { margin-top: 12px; border-top: 0; }
+.haken.block { font-weight: 800; margin: 16px 0 4px; }
+.haken input { width: 20px; height: 20px; vertical-align: -4px; }
+#tuebung { display: block; font-weight: 600; margin-bottom: 8px; }
+#meldung { position: fixed; left: 12px; right: 12px; top: 58px; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: 616px; margin: 0 auto; padding: 8px 8px 8px 14px; background: var(--schwarz); color: #fff; border: 2px solid var(--gelb); border-radius: 8px; box-shadow: 0 4px 16px #0005; }
+#timer.ende div { flex-wrap: wrap; }
+fieldset.positionen { display: block; }
+.positionen .zaehler { margin: 4px 0; }
+.kopf details { border-top-color: #444; }
+.ballwahl { align-items: center; }
+.ballwahl button { flex: 1 1 0; }
+.teams { background: var(--grund); border-radius: 6px; padding: 8px; }
 @keyframes blink { 50% { background: var(--gelb); color: var(--schwarz); } }

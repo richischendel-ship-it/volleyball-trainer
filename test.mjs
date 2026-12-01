@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { UEBUNGEN, SCHWERPUNKTE, BLOECKE } from './uebungen.js';
 import * as L from './logik.js';
-import { szene3d } from './szenen3d.js';
+import { szene3d, sprungArt } from './szenen3d.js';
 import { ROLLEN, POSITIONEN } from './rollen.js';
-import { SZENEN3D, POSEN, zustand3d, projizieren } from './drei_d.js';
+import { SZENEN3D, POSEN, zustand3d, projizieren, bewegung, gangArt, schrittDauer, BAELLE } from './drei_d.js';
 import { ORGA, ORTE, beteiligung } from './orga.js';
 import { ANIMATIONEN, aufbauen, zustand, svg, pfeile } from './animationen.js';
 
@@ -26,7 +26,7 @@ test('Sammlung: eindeutige IDs und gültige Angaben', () => {
 
 test('Jede Spielerzahl und jeder Schwerpunkt ergibt einen vollen, passenden Plan', () => {
   for (let spieler = 4; spieler <= 18; spieler++) {
-    for (let zuspieler = 0; zuspieler <= 3; zuspieler++) {
+    for (let zuspieler = 0; zuspieler <= spieler; zuspieler++) {
       for (const f of Object.keys(SCHWERPUNKTE)) {
         const s = basis({ spieler, zuspieler, fokus: [f] });
         const p = L.planen(s, zufall());
@@ -185,7 +185,8 @@ test('Wer warten kann, hat Warteort und Aufgabe', () => {
   for (const e of UEBUNGEN) {
     if (!e.g) assert.ok(ORGA[e.id], e.id);
     const o = ORGA[e.id];
-    if (o && o.platz < e.max) assert.ok(ORTE[o.ort] && o.warten.length > 10, e.id);
+    const wartet = o && Array.from({ length: e.max - e.min + 1 }, (_, i) => e.min + i).some((n) => beteiligung(e, n).wartend);
+    if (wartet) assert.ok(ORTE[o.ort] && o.warten.length > 10, e.id);
   }
   assert.ok(Object.keys(ORGA).every((id) => ex(id)));
 });
@@ -247,4 +248,202 @@ test('Der Ball fliegt immer über das Netz, nie hindurch', () => {
       }
     }
   }
+});
+
+const spanne = (e) => Array.from({ length: e.max - e.min + 1 }, (_, i) => e.min + i);
+
+test('Jeder Plan wärmt die Schultern auf und endet mit Dehnen', () => {
+  const z = zufall();
+  for (let spieler = 4; spieler <= 18; spieler++) {
+    for (const f of Object.keys(SCHWERPUNKTE)) {
+      const p = L.planen(basis({ spieler, fokus: [f] }), z);
+      assert.equal(p.bloecke[0].ids[0], 'w01');
+      assert.ok(L.SCHULTER.includes(p.bloecke[0].ids[1]), `${spieler} ${f}`);
+      assert.equal(p.bloecke.at(-1).ids.at(-1), L.DEHNEN);
+    }
+  }
+});
+
+test('Organisationstexte passen zur Anzahl', () => {
+  for (const e of UEBUNGEN) {
+    for (const n of spanne(e)) {
+      const b = beteiligung(e, n);
+      if (!b.info) continue;
+      const t = b.info.rollen;
+      assert.ok(!/NaN|undefined|(^|\s)-\d|(^|\s)0 /.test(t), `${e.id} ${n}: ${t}`);
+      if (b.aktiv < 12) assert.ok(!/6 gegen 6|Zwei Sechser/.test(t), `${e.id} ${n}: ${t}`);
+      for (const m of t.matchAll(/(\d+) gegen (\d+)/g)) if (!/je \d+ gegen/.test(t)) assert.ok(+m[1] + +m[2] <= b.aktiv, `${e.id} ${n}: ${t}`);
+    }
+  }
+});
+
+test('Dreiergruppen haben nie nur zwei, Netzstationen reichen aus', () => {
+  for (const e of UEBUNGEN.filter((e) => e.g === 3)) {
+    for (const n of spanne(e)) assert.ok(!/× 2 /.test(L.gruppenText(e, n)), `${e.id} ${n}`);
+  }
+  assert.equal(L.gruppenText(ex('z01'), 18), '2 × 4 und 2 × 5 Personen');
+  assert.ok(L.stationenKnapp(ex('z01'), 18) && !L.stationenKnapp(ex('z01'), 12));
+});
+
+test('Technik kommt vor dem Komplexen', () => {
+  const z = zufall();
+  for (let i = 0; i < 200; i++) {
+    for (const b of L.planen(basis({ fokus: ['angriff'] }), z).bloecke) {
+      if (b.ids.includes('g01') && b.ids.includes('g02')) assert.ok(b.ids.indexOf('g02') < b.ids.indexOf('g01'));
+    }
+  }
+});
+
+test('Gespielte Blöcke ändern sich bei neuer Anzahl nicht', () => {
+  const p = L.planen(basis({ fokus: ['system'] }), zufall());
+  p.bloecke[3].gespielt = true;
+  const q = L.anpassen(p, basis({ spieler: 8, zuspieler: 1 }));
+  assert.deepEqual(q.bloecke[3], p.bloecke[3]);
+  assert.ok(!L.teilLesen(L.teilCode(q)).plan.bloecke[3].gespielt);
+});
+
+test('Blockzeit wird auf die Übungen verteilt', () => {
+  assert.deepEqual(L.abschnitt(40, 2, 40 * 60000), { i: 0, wechsel: 20 * 60000 });
+  assert.deepEqual(L.abschnitt(40, 2, 15 * 60000), { i: 1, wechsel: null });
+  assert.deepEqual(L.abschnitt(40, 2, 0), { i: 1, wechsel: null });
+  assert.deepEqual(L.abschnitt(10, 1, 5), { i: 0, wechsel: null });
+});
+
+test('Eingefügter Link und Backup werden gelesen', () => {
+  assert.equal(L.linkCode('Schau mal: https://x.de/app/#p=Ab_c-1 bis dann'), 'Ab_c-1');
+  assert.equal(L.linkCode('nichts'), null);
+  const stand = { plan: L.planen(basis(), zufall()), eigene: [], verlauf: [{ datum: '2026-12-01', spieler: 12, fokus: ['block'], uebungen: ['b01'] }], bewertung: { b01: 'gut' } };
+  assert.deepEqual(L.backupLesen(L.backupText(stand)), stand);
+  assert.equal(L.backupLesen('{"v":1}'), null);
+  assert.equal(L.backupLesen('kaputt'), null);
+});
+
+test('Offline: startet aus dem Speicher und löscht nur eigene alte Speicher', async () => {
+  const hoerer = {};
+  const speicher = new Map([['v10', new Map()], ['volleyball-v9', new Map()], ['andere-app', new Map()]]);
+  const schluessel = (r) => new URL(r.url, 'https://x.de/app/').href;
+  const caches = {
+    open: async (n) => {
+      if (!speicher.has(n)) speicher.set(n, new Map());
+      const c = speicher.get(n);
+      return { addAll: async (l) => l.forEach((r) => c.set(schluessel(r), 'gespeichert')), match: async (r) => c.get(schluessel(r)) };
+    },
+    keys: async () => [...speicher.keys()],
+    delete: async (n) => speicher.delete(n),
+  };
+  const self = { addEventListener: (n, f) => { hoerer[n] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {} } };
+  class Anfrage { constructor(url) { this.url = url; this.method = 'GET'; } }
+  const netz = async () => { throw new Error('kein Netz'); };
+  new Function('self', 'caches', 'fetch', 'Request', readFileSync(new URL('./sw.js', import.meta.url), 'utf8'))(self, caches, netz, Anfrage);
+  const lauf = (name, extra = {}) => { let p; hoerer[name]({ ...extra, waitUntil: (x) => { p = x; }, respondWith: (x) => { p = x; } }); return p; };
+  await lauf('install');
+  await lauf('activate');
+  const namen = [...speicher.keys()];
+  assert.equal(namen.length, 2);
+  assert.ok(namen.includes('andere-app'));
+  for (const url of ['./', 'app.js', 'szenen3d.js']) assert.equal(await lauf('fetch', { request: new Anfrage(url) }), 'gespeichert');
+});
+
+test('Sprung: erst Armschwung am Boden, dann Flugbahn, weiche Landung', () => {
+  const auf = (r) => bewegung(0, 9, 'tief', 'ausholen', r);
+  assert.equal(auf(0.5).h, 0);
+  assert.ok(auf(0.5).pose.knie > 3.5 && auf(0.5).pose.r[1] < -3, 'tief mit Armen hinten');
+  const hoehen = [0.65, 0.75, 0.85, 0.95, 1].map((r) => auf(r).h);
+  assert.deepEqual([...hoehen].sort((a, b) => a - b), hoehen);
+  assert.ok(hoehen[1] - hoehen[0] > hoehen[4] - hoehen[3], 'oben langsamer');
+  assert.equal(auf(1).h, 9);
+  const ab = (r) => bewegung(9, 0, 'ausholen', 'bereit', r);
+  assert.ok(ab(0.15).h > 8.5 && ab(0.1).pose.r[2] > 8, 'schlägt oben');
+  assert.equal(ab(0.6).h, 0);
+  assert.ok(ab(0.62).pose.knie > 3 && ab(1).pose.knie < 2, 'federt ab');
+});
+
+test('Laufen: Schritte nur beim Bewegen am Boden, Seitschritt am Netz', () => {
+  const bild = (x, y, h = 0) => ({ spieler: { A: [x, y, h, 'bereit'] }, ball: null, text: '' });
+  const szene = { farben: { A: 'wir' }, bilder: [bild(10, 150), bild(70, 150), bild(70, 150), bild(70, 150)] };
+  const mitte = zustand3d(szene, 0.5).spieler[0];
+  assert.ok(mitte.gang.staerke > 0.9 && Math.abs(mitte.dreh) > 1, 'läuft und schaut in Laufrichtung');
+  assert.equal(zustand3d(szene, 0).spieler[0].gang.staerke, 0);
+  assert.equal(zustand3d(szene, 1.5).spieler[0].gang.staerke, 0);
+  assert.notEqual(zustand3d(szene, 0.4).spieler[0].gang.phase, mitte.gang.phase);
+  assert.ok(schrittDauer(szene, 0.5) > 1.5 && schrittDauer(szene, 1.5) === 1, 'lange Wege dauern länger');
+  assert.ok(gangArt([48, 98], [25, 98]).seit && !gangArt([48, 98], [25, 98]).dreh);
+});
+
+test('Jeder geschlagene Ball verlässt die Hand oben beim Schläger', () => {
+  let schlaege = 0;
+  for (const e of UEBUNGEN) {
+    for (const b of szene3d(e.id).bilder) {
+      if (!b.hart) continue;
+      schlaege++;
+      const [x, y, h] = b.spieler[b.wer];
+      assert.ok(h >= 6 && b.ball[2] > 28 && Math.hypot(b.ball[0] - x, b.ball[1] - y) < 6, `${e.id} ${b.wer}`);
+    }
+  }
+  assert.ok(schlaege > 25, String(schlaege));
+  assert.equal(sprungArt('Z', 1, [{ pos: { Z: [60, 98], C: [12, 100] }, ball: 'Z', sprung: [] }, { pos: { Z: [60, 98], C: [12, 100] }, ball: 'C', sprung: ['Z'] }]), 'zuspiel');
+});
+
+test('Außer beim Spielen warten höchstens zwei, auch nach Anzahl-Änderung', () => {
+  const z = zufall();
+  const pruefen = (p, wo) => {
+    for (const b of p.bloecke) {
+      assert.ok(b.ids.length, `${wo} ${b.typ} leer`);
+      for (const id of b.ids.filter((id) => !L.istSpiel(ex(id)))) {
+        assert.ok((beteiligung(ex(id), p.spieler)?.wartend ?? 0) <= 2, `${wo} ${id}`);
+      }
+    }
+  };
+  for (let spieler = 4; spieler <= 18; spieler++) {
+    for (const f of Object.keys(SCHWERPUNKTE)) {
+      for (const zuspieler of [0, 1, 2]) {
+        const p = L.planen(basis({ spieler, zuspieler, fokus: [f] }), z);
+        pruefen(p, `${spieler} ${f}`);
+        // Technik trifft den Schwerpunkt auch bei großer Gruppe
+        assert.ok(p.bloecke[1].ids.every((id) => ex(id).f.includes(f)) || zuspieler === 0, `${spieler}/${zuspieler} ${f}: ${p.bloecke[1].ids}`);
+        pruefen(L.anpassen(p, basis({ spieler: 18, zuspieler })), `${spieler}->18 ${f}`);
+      }
+    }
+  }
+});
+
+test('Zähler: Positionen und Spieler passen immer zusammen, auch viele Zuspieler', () => {
+  let s = { spieler: 6, zuspieler: 2 };
+  for (let i = 0; i < 5; i++) s = L.zaehlerAendern(s, 'zuspieler', 1);
+  assert.deepEqual([s.spieler, s.zuspieler], [7, 7]);
+  s = L.zaehlerAendern({ spieler: 18, zuspieler: 3, positionen: { A: 6, M: 5, D: 2, L: 2 } }, 'M', 1);
+  assert.equal(s.positionen.M, 5);
+  s = L.zaehlerAendern(s, 'spieler', -10);
+  assert.equal(s.zuspieler + Object.values(s.positionen).reduce((a, b) => a + b, 0), 8);
+  assert.equal(L.teilLesen(L.teilCode(L.planen(basis({ spieler: 12, zuspieler: 8 })))).plan.zuspieler, 8);
+});
+
+test('Positionen: Übungen brauchen die passende Position, Teams werden verteilt', () => {
+  const pos = { A: 6, M: 0, D: 2, L: 2 };
+  assert.ok(!L.passt(ex('z04'), { spieler: 12, zuspieler: 2, positionen: pos }));
+  assert.ok(L.passt(ex('z04'), { spieler: 12, zuspieler: 2 }));
+  const t = L.aufteilung({ spieler: 14, zuspieler: 2, positionen: { A: 4, M: 4, D: 2, L: 2 } });
+  assert.ok(t.a.includes('1 Zuspieler') && t.b.includes('1 Zuspieler') && t.a.includes('2 Mitte') && t.wechsel);
+});
+
+test('Trainingsdauer bestimmt die Blockzeiten', () => {
+  for (let dauer = L.DAUER.min; dauer <= L.DAUER.max; dauer += L.DAUER.schritt) {
+    const p = L.planen(basis({ dauer }), zufall());
+    assert.equal(p.bloecke.reduce((n, b) => n + b.minuten, 0), dauer, String(dauer));
+    assert.ok(p.bloecke.every((b) => b.minuten >= 5 && b.ids.length));
+  }
+  assert.equal(L.planen(basis({ dauer: 60 }), zufall()).bloecke[1].ids.length, 1);
+  const p = L.planen(basis(), zufall());
+  p.bloecke[0].gespielt = true;
+  const q = L.dauerAendern(p, 90);
+  assert.equal(q.bloecke[0].minuten, 20);
+  assert.equal(q.bloecke.reduce((n, b) => n + b.minuten, 0), 90);
+});
+
+test('Ball: zwei Looks, dreht sich nur im Flug', () => {
+  assert.deepEqual(Object.keys(BAELLE), ['blaugelb', 'gruenrot']);
+  const szene = szene3d('a01');
+  assert.ok(zustand3d(szene, 1.6).dreh > zustand3d(szene, 1.2).dreh);
+  const still = { farben: {}, bilder: [0, 1].map(() => ({ spieler: {}, ball: [1, 1, 1], text: '' })) };
+  assert.equal(zustand3d(still, 0.2).dreh, zustand3d(still, 0.8).dreh);
 });

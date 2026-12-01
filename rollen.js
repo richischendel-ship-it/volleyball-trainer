@@ -1,7 +1,7 @@
 // Positionen im 5:1 je Übung: Spieler-Kürzel aus der Animation -> Position.
 // Nur dort, wo die Position für die Übung zählt.
 
-export const POSITIONEN = { Z: 'Zuspieler', A: 'Außen', M: 'Mitte', D: 'Dia', L: 'Libero' };
+export const POSITIONEN = { Z: 'Zuspieler', A: 'Außen', M: 'Mitte', D: 'Dia', L: 'Libero', T: 'Zuwurf' };
 
 const r = (text) => Object.fromEntries(text.split(' ').map((t) => t.split(':')));
 
@@ -9,8 +9,8 @@ export const ROLLEN = {
   w10: r('Z:Z B:D C:M D:A E:M F:A'),
   n02: r('Z:Z L:L A:A C:A'),
   n03: r('Z:Z M:M A:A B:A'),
-  z01: r('Z:Z C:A'),
-  z02: r('Z:Z C:A'),
+  z01: r('Z:Z C:A A:T'),
+  z02: r('Z:Z C:A B:T'),
   z04: r('Z:Z M:M'),
   z05: r('Z:Z A:A M:M D:D'),
   g01: r('Z:Z A:A D:D'),
