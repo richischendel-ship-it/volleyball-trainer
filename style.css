@@ -1,0 +1,94 @@
+/* Farben nach Wappen und Website des BSC Eintracht/Südring */
+:root { --rot: #b0190e; --dunkelrot: #520c06; --gelb: #ffef08; --schwarz: #111; --grund: #eaeaea; --karte: #fff; --text: #181818; --leise: #5a5a5a; --rand: #d4d4d4; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.45 Montserrat, "Segoe UI", system-ui, sans-serif; background: var(--grund); color: var(--text); }
+body.mit-timer main { padding-bottom: 230px; }
+
+.marke { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: var(--rot); color: #fff; }
+.marke img { width: 44px; height: auto; filter: drop-shadow(0 2px 3px #0006); }
+.marke strong { display: block; font-size: 1.05rem; font-weight: 900; line-height: 1.2; text-transform: uppercase; }
+.marke span { display: block; font-size: .85rem; color: var(--gelb); font-weight: 600; }
+nav { position: sticky; top: 0; z-index: 2; display: flex; background: var(--schwarz); border-bottom: 4px solid var(--gelb); }
+nav button { flex: 1; min-height: 48px; background: transparent; color: #fff; border: 0; border-radius: 0; text-transform: uppercase; font-size: .85rem; letter-spacing: .03em; }
+nav button.an { background: var(--gelb); color: var(--schwarz); }
+
+main { max-width: 640px; margin: 0 auto; padding: 14px 12px 40px; }
+h2, h3 { font-weight: 900; line-height: 1.25; }
+h2 { font-size: 1.15rem; margin: 14px 0 8px; }
+h3 { font-size: .95rem; margin: 6px 0; text-transform: uppercase; }
+button { min-height: 44px; padding: 8px 12px; font: inherit; font-weight: 600; color: var(--text); background: var(--karte); border: 1px solid var(--rand); border-radius: 6px; cursor: pointer; }
+button:focus-visible, summary:focus-visible { outline: 3px solid var(--rot); outline-offset: 2px; }
+button:disabled { opacity: .4; cursor: default; }
+button.haupt { display: block; width: 100%; margin: 12px 0 8px; min-height: 52px; background: var(--rot); color: #fff; border-color: var(--rot); font-weight: 800; text-transform: uppercase; }
+button.an { background: var(--gelb); border-color: var(--schwarz); color: var(--schwarz); }
+
+.karte, .kopf { background: var(--karte); border-radius: 8px; padding: 12px; margin-bottom: 12px; box-shadow: 0 1px 4px #0002; }
+.kopf { background: var(--schwarz); color: #fff; border-top: 5px solid var(--rot); }
+.kopf h2 { color: var(--gelb); }
+.kopf .klein { color: #ccc; }
+.kopf h2, .karte h2 { margin-top: 0; }
+section[data-typ] { padding-top: 0; overflow: hidden; }
+section[data-typ] > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 -12px 4px; padding: 6px 12px; background: var(--rot); color: #fff; }
+.start { background: var(--gelb); border-color: var(--gelb); color: var(--schwarz); font-weight: 800; white-space: nowrap; }
+.start:focus-visible { outline-color: #fff; }
+.zaehler { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
+.zaehler div { display: flex; align-items: center; }
+.zaehler button { width: 52px; font-size: 1.4rem; }
+.zaehler b { width: 48px; text-align: center; font-size: 1.4rem; }
+.chips, .reihe { display: flex; flex-wrap: wrap; gap: 8px; }
+.reihe { margin-top: 8px; }
+.reihe button { flex: 1 1 auto; }
+.werkzeug { flex-wrap: nowrap; gap: 6px; }
+.werkzeug button { font-weight: 400; font-size: .85rem; padding: 6px; white-space: nowrap; }
+details { border-top: 1px solid var(--rand); padding: 4px 0; }
+section[data-typ] header + details { border-top: 0; }
+summary { min-height: 40px; padding: 8px 0; font-weight: 600; cursor: pointer; }
+summary::marker { color: var(--rot); }
+details.aus { opacity: .55; }
+.klein { color: var(--leise); font-size: .9rem; margin: 6px 0; }
+.hinweis { background: #fffbc2; border-left: 4px solid var(--rot); padding: 8px; font-size: .9rem; }
+.auswahl { display: grid; gap: 6px; background: var(--grund); border-radius: 6px; padding: 8px; margin: 6px 0; }
+.auswahl button { text-align: left; }
+.auswahl span { display: block; font-weight: 400; font-size: .85rem; color: var(--leise); }
+.urteil { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; margin: 8px 0; }
+label { display: block; margin: 8px 0; }
+input[type=checkbox] { accent-color: var(--rot); }
+input:not([type=checkbox]), select, textarea { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px; font: inherit; color: var(--text); background: #fff; border: 1px solid var(--rand); border-radius: 6px; }
+fieldset { border: 1px solid var(--rand); border-radius: 6px; display: flex; flex-wrap: wrap; gap: 0 14px; }
+.felder { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; align-items: end; }
+
+#timer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; text-align: center; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--schwarz); color: #fff; border-top: 5px solid var(--rot); box-shadow: 0 -4px 16px #0004; }
+#timer[hidden], #timer button[hidden] { display: none; }
+#tname { display: block; font-weight: 800; text-transform: uppercase; }
+#tzeit { display: block; font-size: 5rem; font-weight: 900; line-height: 1.1; color: var(--gelb); font-variant-numeric: tabular-nums; }
+#timer div { display: flex; gap: 8px; justify-content: center; }
+#timer button { flex: 1; max-width: 200px; }
+#timer.bald { background: var(--dunkelrot); }
+#timer.ende { top: 0; display: flex; flex-direction: column; justify-content: center; border: 0; background: var(--rot); animation: blink 1s steps(1) infinite; }
+#timer.ende #tzeit { color: inherit; }
+.film { width: 100%; margin: 4px 0; border-color: var(--rot); color: var(--rot); }
+.feld { display: block; width: 100%; max-width: 300px; max-height: 60vh; margin: 8px auto; background: var(--schwarz); border-radius: 8px; cursor: pointer; }
+.feld .boden { fill: #d9793f; stroke: #fff; stroke-width: 1.2; }
+.feld .linie { stroke: #fff; stroke-width: .8; fill: none; }
+.feld .netz { stroke: var(--schwarz); stroke-width: 2.6; stroke-dasharray: 3 1; }
+.feld .matte { fill: #2f6fb5; }
+.feld circle { stroke: var(--schwarz); stroke-width: 1; }
+.feld .wir circle { fill: var(--gelb); }
+.feld .sie circle { fill: var(--rot); stroke: #fff; }
+.feld text { font-size: 8px; font-weight: 900; text-anchor: middle; fill: var(--schwarz); }
+.feld .sie text { fill: #fff; }
+.feld .ball { fill: #fff; }
+.feld .weg { fill: none; stroke: var(--schwarz); stroke-width: 1.4; stroke-dasharray: 4 2.5; }
+.feld .spitze { fill: var(--schwarz); }
+.feld .weg.ballweg { stroke: #fff; stroke-dasharray: 2 2; }
+.feld .spitze.ballweg { fill: #fff; }
+.feld text.name { fill: #fff; font-size: 6.5px; paint-order: stroke; stroke: var(--schwarz); stroke-width: 2.5px; opacity: 0; }
+.feld.start text.name { opacity: 1; }
+.start-info { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: .9rem; margin: 6px 0; }
+.start-info i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--gelb); border: 1px solid var(--schwarz); font-style: normal; font-weight: 800; font-size: .75rem; }
+.feld3d { display: block; width: 100%; max-width: 420px; height: auto; aspect-ratio: 4 / 5; margin: 8px auto; border-radius: 8px; cursor: grab; touch-action: pan-y; }
+.feld .warte circle { fill: none; stroke: #fff; stroke-dasharray: 2.5 1.8; }
+.feld .warte text { fill: #fff; font-size: 7px; }
+.orga { font-size: .92rem; margin: 6px 0; }
+.orga.wartet { background: var(--grund); border: 2px dashed var(--leise); border-radius: 6px; padding: 8px; }
+@keyframes blink { 50% { background: var(--gelb); color: var(--schwarz); } }

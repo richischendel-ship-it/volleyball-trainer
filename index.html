@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#b0190e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Volleyball Trainer</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="marke">
+    <img src="logo.png" alt="Wappen BSC Eintracht/Südring" width="200" height="247">
+    <div><strong>BSC Eintracht/Südring</strong><span>Volleyball Training</span></div>
+  </header>
+  <nav>
+    <button data-s="plan">Einheit</button>
+    <button data-s="uebungen">Übungen</button>
+    <button data-s="verlauf">Verlauf</button>
+  </nav>
+  <main></main>
+  <div id="timer" hidden role="timer">
+    <span id="tname"></span>
+    <b id="tzeit"></b>
+    <div><button id="tpause" data-a="tpause">Pause</button><button id="tnext" data-a="tnext">Nächster Block</button><button data-a="tstop">Stopp</button></div>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

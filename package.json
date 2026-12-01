@@ -1,0 +1,9 @@
+{
+  "name": "volleyball-trainer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test.mjs",
+    "start": "node server.js"
+  }
+}
