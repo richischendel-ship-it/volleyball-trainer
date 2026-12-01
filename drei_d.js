@@ -1,5 +1,5 @@
 // 3D-Darstellung ohne Bibliothek. Feld 90 × 180 (10 Einheiten = 1 m), Netz bei y = 90, z = Höhe.
-// Muster: bisher nur der Doppelblock (b03).
+// Hier die Kamera, das Zeichnen und die handgebaute Szene b03. Alle anderen Szenen baut szenen3d.js.
 
 // Handhaltung relativ zur Schulter: [seitlich, nach vorn, nach oben]
 export const POSEN = {
@@ -49,7 +49,14 @@ export function zustand3d(szene, t) {
       l: mixListe(p.l, q.l, u), r: mixListe(p.r, q.r, u), knie: mix(p.knie, q.knie, u),
     };
   });
-  const ball = mixListe(a.ball, b.ball, u);
+  let ball = null;
+  if (a.ball) {
+    ball = mixListe(a.ball, b.ball, u);
+    const c = a.netz;
+    if (c === undefined) ball[2] += Math.sin(Math.PI * u) * (a.bogen || 0);
+    else if (u < c) ball[2] = a.ball[2] + (a.hoehe - a.ball[2]) * Math.sin((Math.PI / 2) * (u / c));
+    else ball[2] = b.ball[2] + (a.hoehe - b.ball[2]) * Math.cos((Math.PI / 2) * ((u - c) / (1 - c)));
+  }
   return { spieler, ball, text: (r < 0.5 ? a : b).text };
 }
 
@@ -57,23 +64,35 @@ export function zustand3d(szene, t) {
 export function wege3d(szene, t) {
   const n = szene.bilder.length;
   const k = Math.floor(((t % n) + n) % n);
-  if (k === n - 1) return [];
+  if (k >= n - (szene.ruecksprung ? 2 : 1)) return [];
   const a = szene.bilder[k], b = szene.bilder[k + 1];
   const liste = Object.entries(a.spieler).map(([id, [x, y]]) => ({ von: [x, y, 0], nach: [b.spieler[id][0], b.spieler[id][1], 0], farbe: szene.farben[id] }));
-  liste.push({ von: a.ball, nach: b.ball, farbe: 'ball' });
+  if (a.ball) liste.push({ von: a.ball, nach: b.ball, farbe: 'ball' });
   return liste.filter((w) => Math.hypot(...w.nach.map((v, i) => v - w.von[i])) > 5);
 }
 
-/** Perspektive: Die Kamera kreist um den Netzbereich. Gibt Bildschirmpunkt, Maßstab und Tiefe zurück. */
-export function projizieren([x, y, z], winkel, breite, hoehe) {
-  const dx = x - 22, dy = y - 90, dz = z - 14;
-  const quer = dx * Math.cos(winkel) - dy * Math.sin(winkel);
-  const nah = dx * Math.sin(winkel) + dy * Math.cos(winkel);
-  const neigung = 0.34;
-  const tiefe = 250 - (nah * Math.cos(neigung) + dz * Math.sin(neigung));
+/**
+ * Perspektive: Die Kamera kreist um das Feld. Gibt Bildschirmpunkt, Maßstab und Tiefe zurück.
+ * voll = ganzes Feld im Bild, sonst nah am Netz (Doppelblock).
+ */
+export function projizieren([x, y, z], winkel, breite, hoehe, voll = false) {
+  const dx = x - (voll ? 45 : 22), dy = y - 90, dz = z - 14;
+  const cos = Math.cos(winkel), sin = Math.sin(winkel);
+  const quer = dx * cos - dy * sin;
+  const nah = dx * sin + dy * cos;
+  const neigung = voll ? 0.66 : 0.34;
+  const abstand = voll ? 420 : 250;
+  const tiefe = abstand - (nah * Math.cos(neigung) + dz * Math.sin(neigung));
   const oben = dz * Math.cos(neigung) - nah * Math.sin(neigung);
-  const s = (breite * 2.7) / tiefe;
-  return { x: breite / 2 + quer * s, y: hoehe * 0.52 - oben * s, s, tiefe };
+  let zoom = breite * 2.7;
+  if (voll) {
+    // So groß wie möglich, dass das gedrehte Feld in Breite und Höhe passt
+    const halbBreit = Math.abs(cos) * 62 + Math.abs(sin) * 108;
+    const halbHoch = (Math.abs(cos) * 108 + Math.abs(sin) * 62) * Math.sin(neigung) + 22;
+    zoom = Math.min((breite * 0.47) / halbBreit, (hoehe * 0.45) / halbHoch) * abstand * 1.12;
+  }
+  const s = zoom / tiefe;
+  return { x: breite / 2 + quer * s, y: hoehe * (voll ? 0.53 : 0.52) - oben * s, s, tiefe };
 }
 
 const FARBEN = { wir: ['#ffef08', '#fff9a8'], sie: ['#e8321f', '#ff8a7a'] };
@@ -83,7 +102,8 @@ const kreis = (x, y, rx, ry) => Array.from({ length: 13 }, (_, i) => [x + rx * M
 export function zeichne3d(leinwand, szene, t, winkel, warte = null, namen = {}) {
   const c = leinwand.getContext('2d');
   const B = leinwand.width, H = leinwand.height;
-  const p = (punkt) => projizieren(punkt, winkel, B, H);
+  const p = (punkt) => projizieren(punkt, winkel, B, H, szene.voll);
+  const gross = szene.voll ? 1.3 : 1; // Figuren in der Gesamtansicht etwas größer
   const z = zustand3d(szene, t);
   const pfad = (punkte) => {
     c.beginPath();
@@ -108,6 +128,8 @@ export function zeichne3d(leinwand, szene, t, winkel, warte = null, namen = {}) 
   flaeche(rechteck(120, 180), '#f2a088');
   for (const y of [0, 60, 90, 120, 180]) linie([[0, y, 0], [90, y, 0]], '#fff', B / 300);
   for (const x of [0, 90]) linie([[x, 0, 0], [x, 180, 0]], '#fff', B / 300);
+
+  for (const [x, y] of szene.matten ?? []) flaeche([[x - 9, y - 6, 0], [x + 9, y - 6, 0], [x + 9, y + 6, 0], [x - 9, y + 6, 0]], '#2f6fb5');
 
   // Warteplätze neben dem Feld
   if (warte) {
@@ -144,13 +166,13 @@ export function zeichne3d(leinwand, szene, t, winkel, warte = null, namen = {}) 
   const figur = (f) => {
     const [voll, hell] = FARBEN[f.farbe];
     const v = f.y > 90 ? -1 : 1; // Richtung zum Netz
-    const o = (seite, vorn, hoch) => [f.x + seite, f.y + vorn * v, f.h + hoch];
+    const o = (seite, vorn, hoch) => [f.x + seite * gross, f.y + vorn * v * gross, f.h + hoch * gross];
     const huefte = 9 - f.knie;
     const schulter = 15.5 - f.knie;
     // Der Schatten zeigt, wie hoch jemand springt
     flaeche(kreis(f.x, f.y, 4.5, 3), '#00000055');
     c.globalAlpha = 0.93;
-    const dick = (punkte, d) => linie(punkte, voll, d * p(o(0, 0, schulter)).s);
+    const dick = (punkte, d) => linie(punkte, voll, d * gross * p(o(0, 0, schulter)).s);
     for (const s of [-1, 1]) dick([o(s * 2.6, 0, 0), o(s * 2.2, f.knie * 1.1, huefte / 2), o(s * 1.4, -f.knie * 0.4, huefte)], 1.9);
     flaeche([o(-1.7, -f.knie * 0.4, huefte), o(1.7, -f.knie * 0.4, huefte), o(2.9, 0.5, schulter), o(-2.9, 0.5, schulter)], voll);
     dick([o(0, -f.knie * 0.4, huefte), o(0, 0.5, schulter - 0.5)], 3.4);
@@ -159,10 +181,10 @@ export function zeichne3d(leinwand, szene, t, winkel, warte = null, namen = {}) 
       const ellbogen = o((s * (hand[0] + 3.2)) / 2 + s * 0.6, hand[1] * 0.45, schulter + hand[2] * 0.5);
       dick([o(s * 2.8, 0.5, schulter), ellbogen, ende], 1.5);
       const h = p(ende);
-      c.beginPath(); c.arc(h.x, h.y, 1.2 * h.s, 0, 7); c.fillStyle = hell; c.fill();
+      c.beginPath(); c.arc(h.x, h.y, 1.2 * gross * h.s, 0, 7); c.fillStyle = hell; c.fill();
     }
     const kopf = p(o(0, 0.8, schulter + 3.6));
-    c.beginPath(); c.arc(kopf.x, kopf.y, 2.3 * kopf.s, 0, 7); c.fillStyle = voll; c.fill();
+    c.beginPath(); c.arc(kopf.x, kopf.y, 2.3 * gross * kopf.s, 0, 7); c.fillStyle = voll; c.fill();
     c.globalAlpha = 1;
   };
 
@@ -178,7 +200,7 @@ export function zeichne3d(leinwand, szene, t, winkel, warte = null, namen = {}) 
   const kameraUnten = Math.cos(winkel) >= 0;
   const dinge = [
     ...z.spieler.map((f) => ({ y: f.y, tiefe: p([f.x, f.y, 10]).tiefe, malen: () => figur(f) })),
-    { y: z.ball[1], tiefe: p(z.ball).tiefe, malen: ball },
+    ...(z.ball ? [{ y: z.ball[1], tiefe: p(z.ball).tiefe, malen: ball }] : []),
   ].sort((a, b) => b.tiefe - a.tiefe);
   const davor = (d) => (d.y > 90) === kameraUnten;
   dinge.filter((d) => !davor(d)).forEach((d) => d.malen());
@@ -191,13 +213,13 @@ export function zeichne3d(leinwand, szene, t, winkel, warte = null, namen = {}) 
   const belegt = [];
   for (const f of [...z.spieler].sort((a, b) => a.x - b.x)) {
     if (!namen[f.id]) continue;
-    const kopf = p([f.x, f.y, f.h + 27 - f.knie]);
+    const kopf = p([f.x, f.y, f.h + 27 * gross - f.knie]);
     const breit = c.measureText(namen[f.id]).width + B / 40, hoch = B / 19;
     let y = kopf.y;
     // Schilder nicht übereinander legen
     while (belegt.some((s) => Math.abs(s.x - kopf.x) < (s.breit + breit) / 2 && Math.abs(s.y - y) < hoch)) y -= hoch;
     belegt.push({ x: kopf.x, y, breit });
-    const ziel = p([f.x, f.y, f.h + 22 - f.knie]);
+    const ziel = p([f.x, f.y, f.h + 22 * gross - f.knie]);
     c.strokeStyle = FARBEN[f.farbe][0];
     c.lineWidth = B / 300;
     c.beginPath(); c.moveTo(kopf.x, y); c.lineTo(ziel.x, ziel.y); c.stroke();

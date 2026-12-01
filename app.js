@@ -1,9 +1,10 @@
 import { BLOECKE, SCHWERPUNKTE } from './uebungen.js';
 import * as L from './logik.js';
 import { POSITIONEN, ROLLEN } from './rollen.js';
-import { SZENEN3D, zeichne3d } from './drei_d.js';
+import { zeichne3d } from './drei_d.js';
+import { szene3d } from './szenen3d.js';
 import { ORTE, beteiligung } from './orga.js';
-import { ANIMATIONEN, aufbauen, svg, bewegen } from './animationen.js';
+import { ANIMATIONEN } from './animationen.js';
 
 const KEY = 'volleyball-trainer';
 const leer = { plan: null, eigene: [], verlauf: [], bewertung: {}, timer: null };
@@ -72,7 +73,7 @@ function orgaHtml(ex, n) {
 function film3dHtml(ex, n) {
   const w = warteSkizze(ex, n);
   return `<canvas class="feld3d" width="720" height="900" data-warte="${w?.anzahl ?? 0}" role="img" aria-label="3D-Animation: ${esc(ex.name)}"></canvas>
-    <p class="klein">Gelb blockt, Rot greift an. Wischen dreht die Ansicht, Tippen hält an. Weiße Kreise sind Warteplätze. Pfeile zeigen den nächsten Lauf- und Ballweg.</p>`;
+    <p class="klein">Gelb und Rot sind die zwei Seiten, Z Zuspieler, A Außen, M Mitte, D Dia, L Libero, T Zuwerfer. Pfeile zeigen den nächsten Lauf- und Ballweg, weiße Kreise Warteplätze. Wischen dreht, Tippen hält an. Schema mit wenigen Personen.</p>`;
 }
 
 // Wer steht beim Start wo
@@ -86,27 +87,35 @@ function filmHtml(ex, k, n) {
   if (!ANIMATIONEN[ex.id]) return '';
   const an = film?.k === k;
   return `${startHtml(ex)}<button class="film" data-a="film" data-k="${k}" data-id="${ex.id}" aria-expanded="${an}">${an ? '■ Animation schließen' : '▶ Animation zeigen'}</button>
-    ${an && film.drei ? film3dHtml(ex, n) : ''}
-    ${an && !film.drei ? `<div data-a="halt">${svg(film.szene, esc(ex.name), warteSkizze(ex, n), ROLLEN[ex.id])}</div><p class="klein">Gelb und Rot sind die zwei Seiten, Z Zuspieler, A Außen, M Mitte, D Dia, L Libero, T Zuwerfer, gestrichelt W Warteposition. Pfeile zeigen den nächsten Schritt: schwarz Laufweg, weiß Ball. Schema mit wenigen Personen. Tippen hält an.</p>` : ''}`;
+    ${an ? film3dHtml(ex, n) : ''}`;
+}
+
+// Beim Start ausgeschriebene Positionen, danach nur die Buchstaben, damit nichts verdeckt
+function schilder(f) {
+  const rollen = ROLLEN[f.id] ?? {};
+  const amStart = !f.szene.voll || f.t % f.szene.bilder.length < 0.35;
+  const namen = Object.fromEntries(Object.entries(rollen).map(([k, v]) => [k, amStart ? POSITIONEN[v] : v]));
+  if (f.id === 'b03') namen.a = 'Angriff';
+  for (const k of Object.keys(f.szene.bilder[0].spieler)) if (!namen[k] && /^t$/i.test(k)) namen[k] = amStart ? 'Zuwurf' : 'T';
+  return namen;
 }
 
 function abspielen() {
   cancelAnimationFrame(bild);
   if (!film) return;
-  if (!$('.feld, .feld3d')) { film = null; return; }
+  if (!$('.feld3d')) { film = null; return; }
   let vorher = performance.now();
   const schritt = (jetzt) => {
-    const el = $('.feld, .feld3d');
+    const el = $('.feld3d');
     if (!el || !film) return;
     const dauer = Math.max(0, jetzt - vorher);
     // Die Startaufstellung steht kurz still, bevor es losgeht
     if (!film.pause) { if (film.halt > 0) film.halt -= dauer; else film.t += dauer / 1200; }
     vorher = jetzt;
-    if (film.drei) {
-      const anzahl = Number(el.dataset.warte);
-      zeichne3d(el, film.szene, film.t, film.winkel, anzahl ? { punkte: [[-9, 104], [-9, 117], [-9, 130], [-9, 143], [-9, 156], [-9, 169]], anzahl } : null,
-        Object.fromEntries(Object.entries({ ...ROLLEN[film.id], a: 'Angriff' }).map(([k, v]) => [k, POSITIONEN[v] ?? v])));
-    } else bewegen(el, film.szene, film.t);
+    const anzahl = Number(el.dataset.warte);
+    zeichne3d(el, film.szene, film.t, film.winkel,
+      anzahl ? { punkte: [[-9, 104], [-9, 117], [-9, 130], [-9, 143], [-9, 156], [-9, 169]], anzahl } : null,
+      schilder(film));
     bild = requestAnimationFrame(schritt);
   };
   bild = requestAnimationFrame(schritt);
@@ -340,7 +349,6 @@ async function teilen() {
 
 document.addEventListener('click', (ev) => {
   tonBereit(); // Ton ist erst nach einem Tipp erlaubt
-  if (film && ev.target.closest('[data-a=halt]')) { film.pause = !film.pause; return; }
   const k = ev.target.closest('button');
   if (!k) return;
   const d = k.dataset;
@@ -382,9 +390,9 @@ document.addEventListener('click', (ev) => {
     }
     case 'dazu': wahl = { typ, i: null }; break;
     case 'film': {
-      const drei = SZENEN3D[d.id];
-      film = film?.k === d.k ? null
-        : { k: d.k, id: d.id, drei: !!drei, szene: drei || aufbauen(ANIMATIONEN[d.id]), t: 0, halt: 2000, pause: false, winkel: 0.75 };
+      if (film?.k === d.k) { film = null; break; }
+      const szene = szene3d(d.id);
+      film = { k: d.k, id: d.id, szene, t: 0, halt: 2000, pause: false, winkel: szene.voll ? 0.35 : 0.75 };
       break;
     }
     case 'tauschen': wahl = { typ, i: Number(d.i) }; break;

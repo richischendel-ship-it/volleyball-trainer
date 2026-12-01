@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { UEBUNGEN, SCHWERPUNKTE, BLOECKE } from './uebungen.js';
 import * as L from './logik.js';
+import { szene3d } from './szenen3d.js';
 import { ROLLEN, POSITIONEN } from './rollen.js';
 import { SZENEN3D, POSEN, zustand3d, projizieren } from './drei_d.js';
 import { ORGA, ORTE, beteiligung } from './orga.js';
@@ -203,14 +204,14 @@ test('Gruppen werden gleichmäßig geteilt', () => {
 });
 
 test('3D-Szenen: gültige Posen und alles bleibt im Bild', () => {
-  for (const [id, szene] of Object.entries(SZENEN3D)) {
+  for (const [id, szene] of UEBUNGEN.map((e) => [e.id, szene3d(e.id)])) {
     assert.ok(ex(id), id);
     for (const b of szene.bilder) assert.ok(Object.values(b.spieler).every((s) => POSEN[s[3]]), b.text);
     for (let t = 0; t < szene.bilder.length; t += 0.2) {
       const z = zustand3d(szene, t);
       for (const winkel of [0, 0.75, 1.6, 3.1, 4.7]) {
-        for (const punkt of [z.ball, ...z.spieler.map((s) => [s.x, s.y, s.h + 18])]) {
-          const q = projizieren(punkt, winkel, 720, 900);
+        for (const punkt of [...(z.ball ? [z.ball] : []), ...z.spieler.map((s) => [s.x, s.y, s.h + 24])]) {
+          const q = projizieren(punkt, winkel, 720, 900, szene.voll);
           assert.ok(q.x > 0 && q.x < 720 && q.y > 0 && q.y < 900, `${id} t=${t} w=${winkel}: ${q.x} ${q.y}`);
         }
       }
@@ -232,4 +233,18 @@ test('Pfeile zeigen den nächsten Schritt, nicht den Rücksprung', () => {
   assert.equal(pfeile(szene, 0).filter((p) => p.ball).length, 1);
   assert.equal(pfeile(szene, 1.5).length, 0);
   for (const a of Object.values(ANIMATIONEN)) assert.ok(!svg(aufbauen(a), 'x').includes('NaN'));
+});
+
+test('Der Ball fliegt immer über das Netz, nie hindurch', () => {
+  for (const e of UEBUNGEN) {
+    const szene = szene3d(e.id);
+    for (let k = 0; k < szene.bilder.length - 2; k++) {
+      let vorher = zustand3d(szene, k).ball;
+      for (let t = k + 0.02; t < k + 1; t += 0.02) {
+        const ball = zustand3d(szene, t).ball;
+        if (ball && (vorher[1] - 90) * (ball[1] - 90) < 0) assert.ok(ball[2] > 24, `${e.id} Schritt ${k}: Höhe ${ball[2].toFixed(1)}`);
+        vorher = ball;
+      }
+    }
+  }
 });
